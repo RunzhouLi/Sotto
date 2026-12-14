@@ -137,6 +137,9 @@ class ImageWorkflowTests(ReceiptFixture):
         metadata = source.index('ARG COMMIT_SHA=')
         self.assertGreater(metadata, source.rfind('\nRUN '))
         self.assertGreater(metadata, source.rfind('\nCOPY '))
+        self.assertIn('COPY apps/web/scripts/check-worker.cjs ./apps/web/scripts/check-worker.cjs',
+                      source[:metadata])
+        self.assertIn('CMD ["node", "scripts/check-worker.cjs"]', source[metadata:])
         self.assertIn('ENV COMMIT_SHA=${COMMIT_SHA}', source[metadata:])
         cleanup = source.index('RUN node /tmp/prune-worker.cjs')
         self.assertLess(cleanup, source.index('# ---- Stage 2:'))

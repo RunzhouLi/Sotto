@@ -73,6 +73,7 @@ COPY --from=deps --chown=${RUNTIME_UID}:${RUNTIME_UID} /app/apps/web/src/generat
 COPY --chown=${RUNTIME_UID}:${RUNTIME_UID} apps/web/models ./apps/web/models/
 COPY --chown=${RUNTIME_UID}:${RUNTIME_UID} apps/web/prompts ./apps/web/prompts/
 COPY --chown=${RUNTIME_UID}:${RUNTIME_UID} apps/web/scripts/pdf-render ./apps/web/scripts/pdf-render/
+COPY apps/web/scripts/check-worker.cjs ./apps/web/scripts/check-worker.cjs
 
 # Default local-storage root (STORAGE_PROVIDER=local). It must exist in the
 # image and be owned by the runtime user: Docker seeds a fresh named volume
@@ -92,6 +93,5 @@ ENV COMMIT_SHA=${COMMIT_SHA}
 USER ${RUNTIME_UID}
 
 WORKDIR /app/apps/web
-COPY apps/web/scripts/check-worker.cjs ./scripts/check-worker.cjs
 HEALTHCHECK --start-period=60s --interval=30s --timeout=8s --retries=4 CMD ["node", "scripts/check-worker.cjs"]
 CMD ["node", "--max-old-space-size=1536", "--import", "tsx", "src/workers/index.ts"]
