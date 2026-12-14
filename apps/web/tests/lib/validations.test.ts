@@ -8,18 +8,21 @@ import {
   voicePreviewSchema,
 } from '@/lib/validations';
 
-it('accepts Fish voice previews and episode provider selection', () => {
-  expect(
-    voicePreviewSchema.safeParse({ provider: 'fish', voiceId: 'voice', text: 'Hallo' }).success
-  ).toBe(true);
-  expect(
-    createEpisodeSchema.safeParse({
-      title: 'German practice',
-      topic: 'Greetings',
-      ttsProvider: 'fish',
-    }).success
-  ).toBe(true);
-});
+it.each(['fish', 'google'])(
+  'accepts %s voice previews and episode provider selection',
+  (provider) => {
+    expect(
+      voicePreviewSchema.safeParse({ provider, voiceId: 'voice', text: 'Hallo' }).success
+    ).toBe(true);
+    expect(
+      createEpisodeSchema.safeParse({
+        title: 'German practice',
+        topic: 'Greetings',
+        ttsProvider: provider,
+      }).success
+    ).toBe(true);
+  }
+);
 
 describe('discoveryMessageSchema', () => {
   it('accepts valid content', () => {

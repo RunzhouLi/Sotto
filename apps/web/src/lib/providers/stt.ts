@@ -5,6 +5,7 @@ import {
   supportsSttLanguage,
   type SttProviderId,
 } from './stt-registry';
+import { geminiEndpoint, GeminiSttProvider } from './shared/gemini-speech';
 import { infra } from '../server-config';
 import type { ProviderRequestRule, ProviderTransport } from 'thesidedoor-core/providers/transport';
 import {
@@ -74,6 +75,8 @@ export function sttProviderRules(
 ): ProviderRequestRule[] {
   const transcription = (base: string) => `${base.replace(/\/$/, '')}/audio/transcriptions`;
   switch (provider) {
+    case 'google':
+      return [{ method: 'POST', url: geminiEndpoint(getSttProviderMeta('google').defaultModel) }];
     case 'openai':
       return [{ method: 'POST', url: transcription('https://api.openai.com/v1') }];
     case 'together':
@@ -125,6 +128,12 @@ export function createSttProvider(
   const key = apiKey ?? '';
 
   switch (target) {
+    case 'google':
+      return new GeminiSttProvider(
+        key,
+        transport,
+        model ?? getSttProviderMeta('google').defaultModel
+      );
     case 'elevenlabs':
       return new ElevenLabsScribeProvider(key, transport, model);
     case 'together': {

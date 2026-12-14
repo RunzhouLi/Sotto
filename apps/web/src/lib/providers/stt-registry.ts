@@ -14,13 +14,14 @@ export type SttProviderId =
   | 'groq'
   | 'gladia'
   | 'speechmatics'
+  | 'google'
   | 'local';
 
 /** Existing personal-key storage, retained for explicit credential migration. */
 export function sttUsesTtsCredentials(
   provider: SttProviderId
-): provider is 'elevenlabs' | 'cartesia' {
-  return provider === 'elevenlabs' || provider === 'cartesia';
+): provider is 'elevenlabs' | 'cartesia' | 'google' {
+  return provider === 'google' || provider === 'elevenlabs' || provider === 'cartesia';
 }
 
 interface SttModelOption {
@@ -46,6 +47,8 @@ const {
   gladiaSolaria3: LANG_GLADIA_SOLARIA_3,
   inkTwo: LANG_INK_2,
 } = STT_LANGUAGE_SUPPORT_SETS;
+
+const geminiModel = process.env.GEMINI_STT_MODEL?.trim() || 'gemini-transcribe-1';
 
 const STT_PROVIDERS: Record<SttProviderId, SttProviderMeta> = {
   openai: {
@@ -192,6 +195,16 @@ const STT_PROVIDERS: Record<SttProviderId, SttProviderMeta> = {
       { id: 'standard', displayName: 'Standard', tier: 'balanced', supportedLanguages: LANG_ALL },
     ],
     platformCostPerMinute: 0.0,
+  },
+
+  google: {
+    id: 'google',
+    displayName: 'Google Gemini',
+    defaultModel: geminiModel,
+    models: [
+      { id: geminiModel, displayName: geminiModel, tier: 'best', supportedLanguages: LANG_ALL },
+    ],
+    platformCostPerMinute: 0,
   },
 
   // Local OpenAI-compatible Whisper server (faster-whisper-server / Speaches /

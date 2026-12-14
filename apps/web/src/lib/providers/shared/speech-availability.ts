@@ -1,3 +1,4 @@
+import { credentialModality } from './credential-fields';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import {
@@ -93,16 +94,7 @@ export async function captureSpeechAvailability(
         ),
     }),
   });
-  const modality =
-    captured.scope === 'tts'
-      ? 'speech'
-      : captured.scope === 'stt'
-        ? 'transcription'
-        : captured.scope === 'ai'
-          ? providerIdentity(captured.provider).modalities.includes('text')
-            ? 'text'
-            : 'transcription'
-          : captured.scope;
+  const modality = credentialModality(captured.scope, captured.provider);
   const credential = JSON.stringify(
     Object.fromEntries(
       providerCredentials(captured.provider, modality)

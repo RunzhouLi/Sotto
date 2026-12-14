@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
       ![
         'playht',
         'openai',
+        'google',
         'deepgram',
         'rime',
         'hume',

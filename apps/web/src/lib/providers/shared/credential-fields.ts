@@ -1,3 +1,4 @@
+import type { CredentialScope } from '@/lib/sidedoor/access/state/state';
 import {
   providerCredentials,
   providerIdentity,
@@ -25,4 +26,15 @@ export function aiCredentialForm(provider: string) {
     ? 'text'
     : 'transcription';
   return providerCredentialForm(provider, modality);
+}
+
+// Google's catalog exposes a single API key format. Speech keeps its own BYOK slot.
+export function credentialModality(scope: CredentialScope, provider: string): ProviderModality {
+  if (provider === 'google' && (scope === 'tts' || scope === 'stt')) return 'text';
+  if (scope === 'storage') return 'storage';
+  if (scope === 'stt') return 'transcription';
+  if (scope === 'tts') return 'speech';
+  if (scope === 'ai')
+    return providerIdentity(provider).modalities.includes('text') ? 'text' : 'transcription';
+  return scope;
 }

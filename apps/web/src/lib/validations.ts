@@ -31,6 +31,7 @@ const explicitTtsProviderSchema = z.enum([
   'minimax',
   'mistral',
   'kokoro',
+  'google',
   'local',
 ]);
 
@@ -175,6 +176,7 @@ export const voicePreviewSchema = z.object({
       'minimax',
       'mistral',
       'kokoro',
+      'google',
       'deepgram',
       'rime',
       'playht',
@@ -215,6 +217,7 @@ export const importEpisodeSchema = z.object({
       'openai',
       'elevenlabs',
       'together',
+      'google',
       'deepgram',
       'assemblyai',
       'cartesia',

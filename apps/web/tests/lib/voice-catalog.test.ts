@@ -39,6 +39,10 @@ describe('getVoiceCatalog', () => {
   });
 
   describe('fixed-set providers', () => {
+    it('offers Gemini voices without a sidecar', async () => {
+      const voices = await getVoiceCatalog('google');
+      expect(voices.map((voice) => voice.id)).toEqual(['Kore', 'Puck', 'Aoede', 'Charon']);
+    });
     it('returns verified official Fish voices without requesting generation', async () => {
       const catalog = await getVoiceCatalog('fish');
       expect(catalog).toHaveLength(8);

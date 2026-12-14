@@ -11,6 +11,7 @@ import {
   HUME_VOICE_POOL,
   FAL_VOICE_POOL,
   MINIMAX_VOICE_POOL,
+  GEMINI_VOICE_POOL,
   MISTRAL_VOICE_POOL,
   KOKORO_VOICE_POOL,
   DEEPGRAM_AURA_VOICE_POOL,
@@ -153,6 +154,11 @@ async function selectDeterministicVoiceIds(
       const voices = selectVoiceSetFromPool(MINIMAX_VOICE_POOL, episodeId, speakerCount, metadata);
       return voices.map((v) => v.id);
     }
+
+    case 'google':
+      return selectVoiceSetFromPool(GEMINI_VOICE_POOL, episodeId, speakerCount, metadata).map(
+        (voice) => voice.id
+      );
 
     case 'mistral': {
       const voices = selectVoiceSetFromPool(MISTRAL_VOICE_POOL, episodeId, speakerCount, metadata);

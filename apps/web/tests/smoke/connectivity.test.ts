@@ -89,6 +89,12 @@ describe('AI Providers', () => {
 // TTS Providers (shared credential verification)
 // ---------------------------------------------------------------------------
 describe('TTS Providers', () => {
+  it.skipIf(!process.env.GOOGLE_API_KEY)('validates the Gemini speech key', async () => {
+    const probe = captureSottoCredentialProbe('tts', 'google', {
+      apiKey: process.env.GOOGLE_API_KEY!,
+    });
+    expect(await validateSottoCredentialProbe(probe)).toMatchObject({ status: 'valid' });
+  });
   describe('Fish Audio', () => {
     it.skipIf(!process.env.FISH_AUDIO_API_KEY)(
       'validates credentials without generating audio',

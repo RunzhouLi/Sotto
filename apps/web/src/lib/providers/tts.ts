@@ -319,6 +319,16 @@ async function createTtsProviderBare(
     extraData = captured.extraData;
   }
   switch (providerId) {
+    case 'google': {
+      if (!apiKey?.trim()) throw new Error('No Google Gemini speech credential is saved');
+      const { geminiEndpoint, GeminiTtsProvider } = await import('./shared/gemini-speech');
+      const selected = model ?? getProviderMeta(providerId).defaultModel;
+      assertTtsModelAvailable(providerId, selected);
+      const transport = await createSottoProviderTransport(execution, [
+        { method: 'POST', url: geminiEndpoint(selected) },
+      ]);
+      return new GeminiTtsProvider(apiKey, transport, selected);
+    }
     case 'elevenlabs': {
       const selectedKey = apiKey;
       if (!selectedKey?.trim()) throw new Error('ElevenLabs API key is not set');

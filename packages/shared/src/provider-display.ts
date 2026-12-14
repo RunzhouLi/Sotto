@@ -29,6 +29,7 @@ export const TTS_PROVIDER_DISPLAY: Record<string, { label: string; shortLabel: s
   minimax: { label: 'MiniMax', shortLabel: 'MiniMax' },
   mistral: { label: 'Mistral (Voxtral)', shortLabel: 'Mistral' },
   kokoro: { label: 'Kokoro (Local)', shortLabel: 'Kokoro' },
+  google: { label: 'Google Gemini', shortLabel: 'Gemini' },
   deepgram: { label: 'Deepgram Aura', shortLabel: 'Aura' },
   rime: { label: 'Rime', shortLabel: 'Rime' },
   playht: { label: 'PlayHT', shortLabel: 'PlayHT' },
@@ -36,6 +37,7 @@ export const TTS_PROVIDER_DISPLAY: Record<string, { label: string; shortLabel: s
 };
 
 export const STT_PROVIDER_DISPLAY: Record<string, { label: string; shortLabel: string }> = {
+  google: { label: 'Google Gemini', shortLabel: 'Gemini' },
   openai: { label: 'OpenAI Whisper', shortLabel: 'Whisper' },
   elevenlabs: { label: 'ElevenLabs Scribe', shortLabel: 'Scribe' },
   together: { label: 'Together AI Whisper', shortLabel: 'Together' },
@@ -161,6 +163,7 @@ export const AI_MODEL_SHORT_DISPLAY: Record<string, string> = {
 };
 
 export const TTS_MODEL_DISPLAY: Record<string, string> = {
+  'gemini-3.8-flash-tts': 'Gemini 3.8 Flash TTS',
   'drama-3': 'Drama 3',
   's2.1-pro-free': 'S2.1 Pro Free',
   's2.1-pro': 'S2.1 Pro',

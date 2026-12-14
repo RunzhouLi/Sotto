@@ -1,10 +1,7 @@
+import { credentialModality } from './credential-fields';
 import type { CredentialValidation, CredentialValues } from 'thesidedoor-core/ai';
 import { createSelectedApiRegistry, type SelectedApi } from 'thesidedoor-core/ai/providers';
-import {
-  providerCredentials,
-  providerIdentity,
-  type ProviderModality,
-} from 'thesidedoor-core/providers/catalog';
+import { providerCredentials, providerIdentity } from 'thesidedoor-core/providers/catalog';
 import {
   providerServiceProtocol,
   serviceCredentialOrigin,
@@ -36,15 +33,6 @@ export type SottoCredentialProbe =
   | { kind: 'api'; binding: Binding; selection: SelectedApi }
   | { kind: 'service'; binding: Binding; selection: ServiceCredentialSelection };
 
-const modalities = {
-  tts: 'speech',
-  stt: 'transcription',
-  music: 'music',
-  visual: 'visual',
-  storage: 'storage',
-  pricing: 'pricing',
-} as const satisfies Record<Exclude<CredentialScope, 'ai'>, ProviderModality>;
-
 /** Resolve the non-secret route before constructing a credential-bearing probe. */
 export function captureSottoCredentialDestination(
   scope: CredentialScope,
@@ -52,12 +40,7 @@ export function captureSottoCredentialDestination(
   configuredEndpoint?: string
 ): SottoCredentialDestination {
   const identity = providerIdentity(provider);
-  const modality: ProviderModality =
-    scope === 'ai'
-      ? identity.modalities.includes('text')
-        ? 'text'
-        : 'transcription'
-      : modalities[scope];
+  const modality = credentialModality(scope, provider);
   if (providerCredentials(provider, modality).fields.length === 0) return { kind: 'unsupported' };
 
   const protocol = providerServiceProtocol(provider, modality);

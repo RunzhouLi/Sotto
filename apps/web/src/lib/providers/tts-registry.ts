@@ -23,6 +23,7 @@ export type TtsProviderId =
   | 'deepgram'
   | 'rime'
   | 'playht'
+  | 'google'
   | 'local';
 
 interface TtsProviderAuthField {
@@ -98,6 +99,9 @@ const {
   rimeArcana: LANG_RIME,
   playhtPlay3Mini: LANG_PLAYHT,
 } = TTS_LANGUAGE_SUPPORT_SETS;
+
+const geminiModel = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-tts';
+const geminiAuth = providerCredentialForm('google', 'text');
 
 const TTS_PROVIDERS: Record<TtsProviderId, TtsProviderMeta> = {
   elevenlabs: {
@@ -573,6 +577,28 @@ const TTS_PROVIDERS: Record<TtsProviderId, TtsProviderMeta> = {
     auth: {
       fields: providerCredentialForm('playht', 'speech').fields,
     },
+  },
+
+  google: {
+    id: 'google',
+    displayName: 'Google Gemini',
+    getApiKeyUrl: geminiAuth.getApiKeyUrl,
+    supportsSfx: false,
+    supportsStreaming: false,
+    maxSegmentChars: 4096,
+    defaultModel: geminiModel,
+    models: [
+      { id: geminiModel, displayName: geminiModel, tier: 'premium', supportedLanguages: LANG_ALL },
+    ],
+    supportsAudioTags: false,
+    docsUrl: null,
+    qualityTier: 'premium',
+    platformCostPerKChar: 0,
+    modelsWithoutTextContext: [geminiModel],
+    languageDetection: 'auto',
+    languageParam: null,
+    voicesAreCrossLingual: true,
+    auth: { fields: geminiAuth.fields },
   },
 
   // Generic local sidecar provider. This is the flexible no-code extension

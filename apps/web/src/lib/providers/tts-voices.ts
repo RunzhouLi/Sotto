@@ -16,6 +16,13 @@ export interface ProviderVoice {
   character: string;
 }
 
+export const GEMINI_VOICE_POOL: ProviderVoice[] = [
+  { id: 'Kore', name: 'Kore', gender: 'female', character: 'firm clear' },
+  { id: 'Puck', name: 'Puck', gender: 'male', character: 'upbeat friendly' },
+  { id: 'Aoede', name: 'Aoede', gender: 'female', character: 'breezy warm' },
+  { id: 'Charon', name: 'Charon', gender: 'male', character: 'informative calm' },
+];
+
 function titleFromId(id: string): string {
   return id.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -501,6 +508,7 @@ export const PLAYHT_VOICE_POOL: ProviderVoice[] = [
 import type { TtsProviderId } from './tts-registry';
 
 const PROVIDER_VOICE_POOLS: Partial<Record<TtsProviderId, ProviderVoice[]>> = {
+  google: GEMINI_VOICE_POOL,
   fish: FISH_VOICE_POOL,
   cartesia: CARTESIA_VOICE_POOL,
   hume: HUME_VOICE_POOL,

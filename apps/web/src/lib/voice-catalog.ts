@@ -15,6 +15,7 @@ import {
   FAL_VOICE_POOL,
   INWORLD_VOICE_POOL,
   MINIMAX_VOICE_POOL,
+  GEMINI_VOICE_POOL,
   MISTRAL_VOICE_POOL,
   KOKORO_VOICE_POOL,
   DEEPGRAM_AURA_VOICE_POOL,
@@ -299,6 +300,9 @@ export async function getVoiceCatalog(
 
     case 'minimax':
       return providerVoiceToCatalog(MINIMAX_VOICE_POOL);
+
+    case 'google':
+      return providerVoiceToCatalog(GEMINI_VOICE_POOL);
 
     case 'mistral':
       return providerVoiceToCatalog(MISTRAL_VOICE_POOL);

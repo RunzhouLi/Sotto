@@ -7,15 +7,12 @@ import {
   CredentialSharing,
   householdCredentialRecipient,
 } from 'thesidedoor-core/configuration/credential-sharing';
-import {
-  providerCredentials,
-  providerIdentity,
-  type ProviderModality,
-} from 'thesidedoor-core/providers/catalog';
+import { providerCredentials, providerIdentity } from 'thesidedoor-core/providers/catalog';
 import { StorageWriteJournal } from 'thesidedoor-core/storage';
 import type { Prisma } from '@/generated/prisma/client';
 import type { AuthenticatedRequest } from '@/lib/api-keys';
 import { deriveOwnedCredentialKey } from '@/lib/credentials/byok-crypto';
+import { credentialModality } from '@/lib/providers/shared/credential-fields';
 import { sttUsesTtsCredentials, type SttProviderId } from '@/lib/providers/stt-registry';
 import type { CredentialScope } from '@/lib/sidedoor/access/state/state';
 import {
@@ -24,15 +21,6 @@ import {
   sottoStorageInstance,
 } from '@/lib/sidedoor/access/state/store';
 import { requireOriginalSottoAdmission } from '@/lib/sidedoor/access/core/request-identity';
-
-function credentialModality(scope: CredentialScope, provider: string): ProviderModality {
-  if (scope === 'storage') return 'storage';
-  if (scope === 'stt') return 'transcription';
-  if (scope === 'tts') return 'speech';
-  if (scope === 'ai')
-    return providerIdentity(provider).modalities.includes('text') ? 'text' : 'transcription';
-  return scope;
-}
 
 /** Cloud transcription shares its service key. Local AI and speech use separate servers. */
 export function sottoCredentialSlot(scope: CredentialScope, provider: string) {

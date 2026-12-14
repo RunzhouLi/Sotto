@@ -182,6 +182,41 @@ suite('owner model testing with canonical credentials and actual provider transp
     },
     20_000
   );
+  it('sends the saved Gemini speech key to the native model endpoint', async () => {
+    await instance.seedProfileCredential(identity.ownerId, 'tts', 'google', {
+      apiKey: 'voice-key',
+    });
+    const model = getProviderMeta('google').defaultModel;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(new Request(input, init));
+      return Response.json({
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: 'audio/wav',
+                    data: Buffer.from('RIFF0000WAVEdata').toString('base64'),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+    });
+    const result = await route.POST(request({ type: 'tts', provider: 'google', model }));
+    expect(await result.json()).toMatchObject({
+      success: true,
+      audioData: expect.stringMatching(/^data:audio\/wav/),
+    });
+    expect(requests[0].url).toBe(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
+    );
+    expect(requests[0].headers.get('x-goog-api-key')).toBe('voice-key');
+  });
   it('returns the generated speech as an audio data URL', async () => {
     expect(await (await route.POST(request(payload('tts')))).json()).toMatchObject({
       success: true,
