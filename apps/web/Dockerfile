@@ -57,13 +57,14 @@ RUN npm run build
 # ---- Stage 3: Production runner ----
 FROM node:24-alpine AS runner
 ARG RUNTIME_UID=1001
-RUN apk add --no-cache libc6-compat openssl openssh-client
+RUN apk add --no-cache libc6-compat openssl openssh-client ffmpeg
 # Pin executable tooling so rebuilding a release cannot silently change it.
 ARG CLAUDE_CODE_VERSION=2.1.225
-ARG CODEX_VERSION=0.160.0
+ARG CODEX_VERSION=0.177.4
 RUN --mount=type=cache,target=/root/.npm npm install -g \
     "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     "@openai/codex@${CODEX_VERSION}"
+ENV CODEX_MODEL=gpt-6.3-astra CODEX_MODEL_REASONING_EFFORT=medium
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

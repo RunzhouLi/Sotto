@@ -519,6 +519,12 @@ describe('self-hosted language-learning surfaces', () => {
     expect(deploySource).toContain('=== Syncing host CLI credentials ===');
     expect(webDockerSource).toContain('"@openai/codex@${CODEX_VERSION}"');
     expect(workerBaseDockerSource).toContain('"@openai/codex@${CODEX_VERSION}"');
+    for (const image of [webDockerSource, workerBaseDockerSource]) {
+      expect(image).toContain('ARG CODEX_VERSION=0.177.4');
+      expect(image).toContain('CODEX_MODEL=gpt-6.3-astra CODEX_MODEL_REASONING_EFFORT=medium');
+      expect(image).toContain('ffmpeg');
+    }
+    expect(workerDockerSource).toContain('CMD ["node", "scripts/check-worker.cjs"]');
     expect(webDockerSource).toContain('openssh-client');
     expect(workerBaseDockerSource).toContain('openssh-client');
     expect(workerBaseDockerSource).toContain('ARG PLAYWRIGHT_VERSION');

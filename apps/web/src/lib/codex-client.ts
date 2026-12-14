@@ -144,8 +144,9 @@ async function documentTransportArgs(opts: CodexOptions, host?: string): Promise
   if (!opts.images?.some((image) => image.documentPage !== undefined)) return [];
   const installed = await getAgentVersion('codex', host ?? null);
   opts.signal?.throwIfAborted();
-  const version = /^codex-cli (0\.160\.0)$/.exec(installed)?.[1];
-  if (!version) throw new Error('Original PDF input requires the reviewed Codex CLI 0.160.0.');
+  const version = /^codex-cli (0\.160\.0|0\.177\.4)$/.exec(installed)?.[1];
+  if (!version)
+    throw new Error('Original PDF input requires the reviewed Codex CLI 0.160.0 or 0.177.4.');
   // A new namespace cannot inherit a configured endpoint or credential source.
   // The OpenAI name and omitted base URL preserve Codex's auth-based destination.
   const provider = `sotto-document-http-${randomUUID()}`;
