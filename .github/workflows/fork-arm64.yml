@@ -1,0 +1,67 @@
+name: Fork ARM64
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    if: github.repository == 'RunzhouLi/Sotto' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [web, workers]
+    env:
+      ROLE: ${{ matrix.role }}
+      IMAGE: ghcr.io/runzhouli/sotto-${{ matrix.role }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Build native ARM64 image
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          args=(--build-arg "COMMIT_SHA=$GITHUB_SHA" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")
+          if [ "$ROLE" = workers ]; then
+            docker build --build-arg "PLAYWRIGHT_VERSION=$(node scripts/deploy/images/playwright-version.cjs)" \
+              -f apps/web/Dockerfile.workers-base -t sotto-worker-base:local .
+            bash scripts/deploy/smoke-worker-base.sh sotto-worker-base:local
+            docker build "${args[@]}" --build-arg WORKER_BASE_IMAGE=sotto-worker-base:local \
+              -f apps/web/Dockerfile.workers -t "$IMAGE" .
+          else
+            docker build "${args[@]}" --build-arg NEXT_PUBLIC_APP_URL=http://localhost:3000 \
+              -f apps/web/Dockerfile -t "$IMAGE" .
+          fi
+      - name: Verify runtime and source
+        run: |
+          set -euo pipefail
+          test "$(docker inspect --format '{{.Architecture}}' "$IMAGE")" = arm64
+          test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")" = "$GITHUB_SHA"
+          docker run --rm --network none --entrypoint codex "$IMAGE" --version | grep -Fx 'codex-cli 0.177.4'
+          bash "scripts/deploy/smoke-${ROLE%s}-image.sh" "$IMAGE"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push image and export the same build for hosts without package tokens
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE"
+          docker save "$IMAGE" | zstd -T0 -3 > "$ROLE.tar.zst"
+          sha256sum "$ROLE.tar.zst" > "$ROLE.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.role }}-${{ github.sha }}
+          path: |
+            *.tar.zst
+            *.sha256
+          retention-days: 2
+          compression-level: 0
