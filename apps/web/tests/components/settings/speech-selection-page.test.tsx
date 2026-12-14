@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const state = vi.hoisted(() => ({
+  speech: 'cartesia',
   provider: 'local' as string | null,
   model: 'piper' as string | null,
   owner: true,
@@ -34,7 +35,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 vi.mock('@/lib/byok', () => ({
-  listByokProviders: async () => [{ provider: 'cartesia', isValid: true }],
+  listByokProviders: async () => [{ provider: state.speech, isValid: true }],
   listAiProviders: async () => [],
 }));
 vi.mock('@/lib/auto-model-config', () => ({
@@ -42,7 +43,7 @@ vi.mock('@/lib/auto-model-config', () => ({
     model: {
       ttsProvider: state.configured ?? 'cartesia',
       ttsModel: state.configuredModel,
-      sttProvider: 'cartesia',
+      sttProvider: state.speech,
     },
   }),
 }));
@@ -58,6 +59,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 import SettingsPage from '@/app/(dashboard)/settings/page';
 
 beforeEach(() => {
+  state.speech = 'cartesia';
   state.provider = 'local';
   state.model = 'piper';
   state.owner = true;
@@ -79,6 +81,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe('settings speech selection', () => {
+  it('uses the Gemini speech key for transcription without an AI key', async () => {
+    state.speech = 'google';
+    render(await SettingsPage());
+    expect(screen.getByLabelText('Preferred speech-to-text model')).toBeEnabled();
+  });
   it('shows and saves an inherited custom local model without replacing it with a catalog default', async () => {
     state.provider = null;
     state.model = null;

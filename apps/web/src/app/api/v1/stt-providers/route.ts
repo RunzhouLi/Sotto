@@ -40,6 +40,11 @@ const STT_PROVIDERS: SttProviderInfo[] = [
     description: 'Universal-2 — 99 languages with $50 free credits',
   },
   {
+    id: 'google',
+    displayName: 'Google Gemini',
+    description: 'Transcription with word-level timestamps',
+  },
+  {
     id: 'local',
     displayName: 'Local Whisper',
     description: 'OpenAI-compatible local Whisper server',
@@ -63,16 +68,25 @@ export async function GET(request: NextRequest) {
     const userId = authed.userId;
 
     // Check all provider keys in parallel
-    const [openAiKey, elevenLabsKey, togetherKey, deepgramKey, assemblyAiKey, autoConfig, infra] =
-      await Promise.all([
-        getSharedAiKey(userId, 'openai'),
-        getSharedByokKey(userId, 'elevenlabs'),
-        getSharedAiKey(userId, 'together'),
-        getSharedAiKey(userId, 'deepgram'),
-        getSharedAiKey(userId, 'assemblyai'),
-        getAutoModelConfig(),
-        getServerInfra(),
-      ]);
+    const [
+      openAiKey,
+      elevenLabsKey,
+      togetherKey,
+      deepgramKey,
+      assemblyAiKey,
+      googleKey,
+      autoConfig,
+      infra,
+    ] = await Promise.all([
+      getSharedAiKey(userId, 'openai'),
+      getSharedByokKey(userId, 'elevenlabs'),
+      getSharedAiKey(userId, 'together'),
+      getSharedAiKey(userId, 'deepgram'),
+      getSharedAiKey(userId, 'assemblyai'),
+      getSharedByokKey(userId, 'google'),
+      getAutoModelConfig(),
+      getServerInfra(),
+    ]);
 
     const byokProviders = new Set<string>();
 
@@ -90,6 +104,11 @@ export async function GET(request: NextRequest) {
 
     if (assemblyAiKey) configuredProviders.push('assemblyai');
     if (assemblyAiKey) byokProviders.add('assemblyai');
+
+    if (googleKey) {
+      configuredProviders.push('google');
+      byokProviders.add('google');
+    }
 
     const hasLocal = infra.sttProvider === 'local' && !!infra.sttBaseUrl;
     if (hasLocal) configuredProviders.push('local');

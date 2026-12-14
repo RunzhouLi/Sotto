@@ -180,18 +180,9 @@ export default async function SettingsPage() {
   if (selectedSttProvider === 'local') {
     if (infra.sttBaseUrl) accessibleAiProviders.add('local');
   }
-  if (accessibleTtsProviders.has('elevenlabs')) {
-    accessibleAiProviders.add('elevenlabs');
-  }
-  for (const key of effectiveTtsKeys) {
-    if (key.isValid) continue;
-    accessibleTtsProviders.delete(key.provider);
-    if (sttUsesTtsCredentials(key.provider as SttProviderId))
-      accessibleAiProviders.delete(key.provider);
-  }
-  for (const key of effectiveAiKeys) {
-    if (!key.isValid) accessibleAiProviders.delete(key.provider);
-  }
+  const sttProviderAvailable = sttUsesTtsCredentials(selectedSttProvider as SttProviderId)
+    ? accessibleTtsProviders.has(selectedSttProvider)
+    : accessibleAiProviders.has(selectedSttProvider);
 
   const managedCourses = (
     await prisma.course.findMany({
@@ -230,7 +221,7 @@ export default async function SettingsPage() {
         ttsProviderAvailable={
           selectedTtsProvider !== null && accessibleTtsProviders.has(selectedTtsProvider)
         }
-        sttProviderAvailable={accessibleAiProviders.has(selectedSttProvider)}
+        sttProviderAvailable={sttProviderAvailable}
         initialPreferredTtsModel={user.preferredTtsModel}
         initialPreferredSttModel={user.preferredSttModel}
         initialPreferredAiModel={user.preferredAiModel}
