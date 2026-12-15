@@ -19,10 +19,39 @@
 1. 在干净的工作树执行 `git fetch upstream`、`git switch main`、`git pull --ff-only origin main`、`git merge upstream/main`，随后执行 `git submodule update --init --recursive`。
 2. 解决冲突时检查 CLI 版本和 PDF 启动参数、语音注册表、凭据绑定、镜像运行依赖和新增工作流。先检查外部部署和发布权限。按上游说明评估数据库变更，发生冲突时运行相关测试后再完成合并。
 3. 执行 `git push origin main`。确认同一 SHA 的 CI、适用检查和两个 Fork ARM64 作业成功。只使用对应 SHA 的镜像。
-4. 部署前备份 Compose 文件、环境和 PostgreSQL。保留现有镜像和卷，检查磁盘余量。如果上游有迁移，单独复核迁移和恢复方案。
+4. 每周同步和手动升级都要执行以下备份、验证和清理步骤。部署前将两个 Compose 文件、权限为 600 的 `.env` 和 PostgreSQL 备份到同一独立目录。核对备份中 `SOTTO_IMAGE_TAG` 是当前 web 和 workers 的完整旧 SHA。验证通过前保留镜像和卷，检查磁盘余量。如果上游有迁移，单独复核迁移和恢复方案。
 5. 在安装目录让 web、workers 指向 `ghcr.io/runzhouli/sotto-web` 和 `ghcr.io/runzhouli/sotto-workers`，以 `SOTTO_IMAGE_TAG` 指定完整 SHA。保留原有网络、资源限制和 credential-sync。执行 `docker compose config -q` 和 `docker compose pull web workers`。私有包需要只读包权限。没有包权限时从对应 Actions 运行下载两个镜像归档，分别执行 `sha256sum -c web.sha256`、`sha256sum -c workers.sha256` 和 `zstd -dc ROLE.tar.zst | docker load`，将 ROLE 换成 web 或 workers。核对镜像的架构和 revision 标签。
 6. 执行 `docker compose up -d --no-deps --wait web workers`。检查五个服务健康、匿名请求受限、两端 CLI 版本、ApiUsageLog 中的模型、英德语音往返和独立测试环境的 PDF 建课。不要提交学习者的测级答案。
-7. 如需回滚，恢复备份配置及此前的语音设置，按之前的服务清单重建 web、workers 和所需的语音服务。没有数据库变更时无需恢复数据库。需要恢复时先停止写入并将备份还原到独立库核验，防止覆盖后续学习记录。
+7. 仅在第 6 步全部通过后，从本次部署的提交复制 `scripts/fork/finish_deploy.py` 到服务器安装目录。在该目录将 `NEW_SHA` 设为已验证的完整 SHA，`BACKUP` 设为本次升级前的备份目录。先预览，再执行清理。
+
+   ```sh
+   python3 finish_deploy.py --verified "$NEW_SHA" --backup "$BACKUP"
+   python3 finish_deploy.py --verified "$NEW_SHA" --backup "$BACKUP" --apply
+   docker system df
+   ```
+
+   脚本检查两个容器的版本和健康状态、备份中的旧 SHA 及 GHCR 上的两个旧镜像清单。检查失败时先保留镜像，恢复拉取权限或修复备份后再执行。只删除 `ghcr.io/runzhouli` 和 `ghcr.io/affromero` 下没有任何容器引用的 `sotto-web`、`sotto-workers` 标签。停用的容器也受保护。禁止全局镜像和缓存清理。
+
+   拉取 GHCR 镜像不产生本地构建缓存。如需本机构建，首次执行 `docker buildx create --name sotto-fork --driver docker-container`，构建时指定 `--builder sotto-fork`。脚本只清理此专用构建器的未使用缓存，跳过共享的默认构建器。
+
+## 回滚个人版
+
+在安装目录执行。将 `BACKUP` 设为升级前的备份目录，核对两个镜像的旧 SHA。先从 GHCR 拉回旧版本，成功后再恢复配置和此前的语音设置。若涉及数据库变更，先按复核过的恢复方案处理。
+
+```sh
+set -eu
+OLD_SHA=$(sed -n 's/^SOTTO_IMAGE_TAG=//p' "$BACKUP/.env")
+test "${#OLD_SHA}" -eq 40
+docker pull "ghcr.io/runzhouli/sotto-web:$OLD_SHA"
+docker pull "ghcr.io/runzhouli/sotto-workers:$OLD_SHA"
+cp "$BACKUP/docker-compose.yml" "$BACKUP/docker-compose.override.yml" .
+install -m 600 "$BACKUP/.env" .env
+export SOTTO_IMAGE_TAG="$OLD_SHA"
+docker compose config -q
+docker compose up -d --no-deps --wait web workers
+```
+
+按之前的服务清单重建所需的语音服务，重复第 6 步验证。没有数据库变更时无需恢复数据库。需要恢复时先停止写入并将备份还原到独立库核验，防止覆盖后续学习记录。
 
 ## 可独立贡献给上游的部分
 
