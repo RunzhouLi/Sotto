@@ -4,6 +4,7 @@ import { memoryGraphResponseSchema } from '@sotto/shared';
 import { prismaUnfiltered as database } from '@/lib/prisma';
 import { setSiteConfig } from '@/lib/site-config';
 import { seedBrowserLearner } from './learning-map-fixture';
+import { openCourseDetails } from './course-catalog';
 
 const entries = [
   ['Bahnhof', 'station'],
@@ -195,9 +196,8 @@ test('imported words progress through review, refill, resumed study, and the mem
   await page.getByRole('button', { name: `Switch to ${user.name}` }).click();
   await expect(page).toHaveURL(/\/(dashboard|learn)$/);
   await page.goto('/learn');
-  const card = page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: curriculum.title, exact: true }) });
+  const card = await openCourseDetails(page, 'German');
+  await expect(card.getByRole('heading', { name: curriculum.title, exact: true })).toBeVisible();
   await card.getByRole('button', { name: /Course notes/ }).click();
   await card.getByLabel('Choose original files').setInputFiles({
     name: 'Vocab Deutsch.txt',

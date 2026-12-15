@@ -7,6 +7,7 @@ import {
 } from '@sotto/shared';
 import { prismaUnfiltered as database } from '@/lib/prisma';
 import { seedLearningMapCourse } from './learning-map-fixture';
+import { openCourseDetails } from './course-catalog';
 
 test.afterAll(async () => database.$disconnect());
 
@@ -66,6 +67,7 @@ test('the authenticated learning map shows real A1 requirements and rejects unea
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page);
   await page.goto('/learn');
+  await openCourseDetails(page, 'French');
   await page
     .getByRole('link', {
       name: 'Learning map and level requirements for French browser learning map',

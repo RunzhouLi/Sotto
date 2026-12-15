@@ -38,7 +38,7 @@ test('a learner schedules, cancels, and reschedules durable class preparation on
   await page.goto('/learn');
   const card = page
     .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: 'French browser learning map' }) });
+    .filter({ has: page.getByRole('heading', { level: 2, name: 'French' }) });
   const endpoint = `/api/v1/courses/${course.id}/generation`;
   const readStatus = async () => {
     const response = await page.request.get(endpoint);

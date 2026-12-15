@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { prismaUnfiltered as database } from '@/lib/prisma';
 import { seedBrowserLearner, seedLearningMapCourse } from '../learning-map-fixture';
+import { openCourseDetails } from '../course-catalog';
 
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true });
 test.afterAll(async () => database.$disconnect());
@@ -46,9 +47,8 @@ test('a learner opens a class created from the public IANA source', async ({ pag
   await page.getByRole('button', { name: `Switch to ${learner.name}` }).click();
   await expect(page).toHaveURL(/\/(dashboard|learn)$/);
   await page.goto('/learn');
-  const card = page.getByRole('listitem').filter({
-    has: page.getByRole('heading', { name: curriculum.title, exact: true }),
-  });
+  const card = await openCourseDetails(page, 'Spanish');
+  await expect(card.getByRole('heading', { name: curriculum.title, exact: true })).toBeVisible();
   const sourceUrl = 'https://www.iana.org/domains/reserved';
   await card.getByRole('button', { name: /Class about/ }).click();
   await card

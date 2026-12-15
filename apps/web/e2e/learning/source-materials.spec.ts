@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { prismaUnfiltered as database } from '@/lib/prisma';
+import { openCourseDetails } from '../course-catalog';
 
 test.afterAll(async () => database.$disconnect());
 
@@ -70,9 +71,8 @@ test('uploaded PDF and text pages become cited source context on the learning ma
   if (profile.status() === 503) profile = await switchProfile();
   expect(profile.status(), await profile.text()).toBe(200);
   await page.goto('/learn');
-  const card = page.getByRole('listitem').filter({
-    has: page.getByRole('heading', { name: curriculum.title, exact: true }),
-  });
+  const card = await openCourseDetails(page, 'German');
+  await expect(card.getByRole('heading', { name: curriculum.title, exact: true })).toBeVisible();
   const openNotes = card.getByRole('button', { name: /Course notes/ });
   await openNotes.click();
   await card
@@ -107,6 +107,7 @@ test('uploaded PDF and text pages become cited source context on the learning ma
   }
 
   await page.reload();
+  await openCourseDetails(page, 'German');
   await openNotes.click();
   const analysisPanel = card.getByRole('region', { name: 'Analyze course materials' });
   for (const { name } of files) await analysisPanel.getByRole('checkbox', { name }).check();

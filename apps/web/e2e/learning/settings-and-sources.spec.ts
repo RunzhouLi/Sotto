@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { prismaUnfiltered as database } from '@/lib/prisma';
 import { seedBrowserLearner, seedLearningMapCourse } from '../learning-map-fixture';
+import { openCourseDetails } from '../course-catalog';
 
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, colorScheme: 'light' });
 test.afterAll(async () => database.$disconnect());
@@ -39,9 +40,8 @@ test('a sourced class rejects an unreadable link and lets the learner edit their
   const classCount = await database.courseClass.count({ where: { courseId: course.id } });
   await signIn(page, learner.name);
   await page.goto('/learn');
-  const card = page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: curriculum.title, exact: true }) });
+  const card = await openCourseDetails(page, 'French');
+  await expect(card.getByRole('heading', { name: curriculum.title, exact: true })).toBeVisible();
   await card.getByRole('button', { name: /Class about/ }).click();
   const source = card.getByRole('textbox', { name: 'Paste an article, paper, or video link' });
   const url = `${process.env.SOTTO_BROWSER_PROVIDER}/unreadable-source-fixture`;

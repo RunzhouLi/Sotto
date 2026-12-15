@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prismaUnfiltered as database } from '@/lib/prisma';
+import { openCourseDetails } from './course-catalog';
 
 test.afterAll(async () => database.$disconnect());
 
@@ -67,6 +68,7 @@ test('a learner prints their mobile workbook without the private grading explana
   });
   expect(profile.status()).toBe(200);
   await page.goto('/learn');
+  await openCourseDetails(page, 'Spanish');
   await page.getByRole('link', { name: /Open Workbook print practice workbook/ }).click();
   await expect(page).toHaveURL(new RegExp(`/classes/${cls.id}/worksheet$`));
   const workbook = page.getByRole('main', { name: 'iPad workbook' });

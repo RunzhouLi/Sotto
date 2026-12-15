@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prismaUnfiltered as database } from '@/lib/prisma';
+import { openCourseDetails } from '../course-catalog';
 
 test.afterAll(async () => database.$disconnect());
 
@@ -51,6 +52,7 @@ test('generated placement creates an A2 course from the learner’s answers', as
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page.getByLabel('Assigned level: A2')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('link', { name: 'Start learning at your assigned level' }).click();
+  await openCourseDetails(page, 'Italian');
   await expect(page.getByRole('heading', { name: curriculum.title })).toBeVisible();
   const course = await database.course.findFirstOrThrow({
     where: { userId: user.id, curriculumId: curriculum.id },
