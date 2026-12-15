@@ -52,6 +52,7 @@ import type { SottoProviderExecution } from '@/lib/sidedoor/credentials/runtime/
 import { createSottoProviderTransport } from '@/lib/sidedoor/credentials/runtime/provider-execution';
 import { createSkillRequirements } from '@sotto/shared';
 import { setSiteConfig } from '@/lib/site-config';
+import { counters } from '@/lib/redis';
 import {
   createSharedTestInstance,
   type SharedTestInstance,
@@ -145,6 +146,24 @@ suite('durable preparation admission and provider accounting', () => {
     );
     return { ...operation, status: 'RUNNING' as const };
   }
+
+  it('checks Gemini daily headroom before queueing and preserves an admitted retry', async () => {
+    await instance.seedProfileCredential(identity.ownerId, 'tts', 'google', { apiKey: 'fixture' });
+    await instance.configureInfrastructure({
+      ttsProvider: 'google',
+      sttProvider: 'local',
+      sttBaseUrl: 'http://localhost:9000',
+    });
+    const usage = vi.spyOn(counters, 'get').mockResolvedValue(77);
+    await expect(requestClassPreparation(courseId, execution)).rejects.toThrow(
+      /23 of 100.*24 for this class.*midnight Pacific/
+    );
+    usage.mockResolvedValue(76);
+    const operation = await requestClassPreparation(courseId, execution);
+    expect(operation.status).toBe('QUEUED');
+    usage.mockResolvedValue(100);
+    expect((await requestClassPreparation(courseId, execution)).id).toBe(operation.id);
+  });
 
   it('preserves admitted no-audio class work after speech is enabled with invalid new endpoints', async () => {
     await instance.database.user.update({

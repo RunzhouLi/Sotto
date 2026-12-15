@@ -1,7 +1,8 @@
 import { setTimeout } from 'node:timers/promises';
 import { z } from 'zod';
 import type { ProviderTransport } from 'thesidedoor-core/providers/transport';
-import { checkRateLimit } from '../../redis';
+import { checkRateLimit, counters } from '../../redis';
+import { geminiTtsDayKey } from './gemini-tts-quota';
 import { logger } from '../../logger';
 import { TtsParentStoppedError } from '../capacity/tts';
 import { detectAudioFormat } from '../../audio-format';
@@ -78,6 +79,8 @@ class GeminiSpeech {
           await setTimeout(Math.max(1, slot.resetAt - Date.now()), undefined, { signal });
           if (await options.shouldStop?.()) throw new TtsParentStoppedError();
         }
+        // The date selects the quota window. Retain the key past a 25-hour Pacific day.
+        await counters.increment(geminiTtsDayKey(this.model, Date.now()), 48 * 3600);
       }
       return this.transport.authenticatedFetch(
         geminiEndpoint(this.model),

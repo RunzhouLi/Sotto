@@ -9,14 +9,28 @@ import {
 import { getProviderMeta } from '@/lib/providers/tts-registry';
 import { getSttProviderMeta, sttUsesTtsCredentials } from '@/lib/providers/stt-registry';
 import { captureSottoCredentialDestination } from '@/lib/providers/shared/credential-validation';
+import {
+  geminiTtsDayKey,
+  remainingGeminiTtsRequests,
+} from '@/lib/providers/shared/gemini-tts-quota';
 
 const quota = vi.hoisted(() => vi.fn(async () => ({ allowed: true, resetAt: 0 })));
-vi.mock('@/lib/redis', () => ({ checkRateLimit: quota }));
+const counters = vi.hoisted(() => ({ increment: vi.fn(), get: vi.fn() }));
+vi.mock('@/lib/redis', () => ({ checkRateLimit: quota, counters }));
 const wait = vi.hoisted(() => vi.fn());
 vi.mock('node:timers/promises', () => ({ setTimeout: wait }));
 
 const wav = Buffer.from('RIFF0000WAVEdata');
 describe('Google Gemini speech', () => {
+  it('resets the daily counter at Pacific midnight in summer and winter', async () => {
+    for (const midnight of ['2026-07-01T07:00:00Z', '2026-12-01T08:00:00Z']) {
+      const start = Date.parse(midnight);
+      expect(geminiTtsDayKey('a', start - 1)).not.toBe(geminiTtsDayKey('a', start));
+      expect(geminiTtsDayKey('a', start)).toBe(geminiTtsDayKey('a', start + 3600000));
+      counters.get.mockResolvedValueOnce(101);
+      expect(await remainingGeminiTtsRequests('a', start)).toBe(0);
+    }
+  });
   it('shares one speech credential on the Google origin', () => {
     expect(sttUsesTtsCredentials('google')).toBe(true);
     const tts = captureSottoCredentialDestination('tts', 'google');
@@ -109,6 +123,7 @@ describe('Google Gemini speech', () => {
     );
     const events: string[] = [];
     wait.mockClear();
+    counters.increment.mockClear();
     expect(await provider.getConcurrencyLimit()).toBe(1);
     expect(
       await provider.generateSpeech({
@@ -120,6 +135,11 @@ describe('Google Gemini speech', () => {
     ).toEqual(wav);
     expect(wait.mock.calls.map((call) => call[0])).toEqual([12000, 18500, 32000]);
     expect(admit).toHaveBeenCalledTimes(4);
+    expect(counters.increment).toHaveBeenCalledTimes(4);
+    expect(counters.increment).toHaveBeenCalledWith(
+      expect.stringMatching(/^gemini-tts:daily:custom-tts:/),
+      172800
+    );
     expect(events).toEqual(Array(4).fill(['dispatch', 'settled']).flat());
   });
   it('bounds repeated throttling and suppresses raw provider details', async () => {
@@ -140,12 +160,14 @@ describe('Google Gemini speech', () => {
       .mockResolvedValueOnce(new Response('private failure', { status: 403 }));
     const provider = new GeminiTtsProvider('test', { authenticatedFetch }, 'custom-tts');
     const params = { voiceId: 'Puck', text: 'Hallo' };
+    counters.increment.mockClear();
     await expect(
       provider.generateSpeech({ ...params, shouldStop: async () => true })
     ).rejects.toThrow('Parent execution stopped');
     await expect(
       new GeminiSttProvider('test', { authenticatedFetch }, 'custom-stt').transcribe(wav)
     ).rejects.toThrow('(429)');
+    expect(counters.increment).toHaveBeenCalledTimes(1);
     await expect(provider.generateSpeech(params)).rejects.toThrow(
       'Gemini speech request failed (403)'
     );

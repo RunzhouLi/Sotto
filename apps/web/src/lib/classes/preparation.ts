@@ -13,6 +13,8 @@ import { readPristine } from './regeneration/pristine';
 import { targetFingerprint } from './regeneration/target-fingerprint';
 export { preparationProgress } from './generation/preparation-progress';
 import { learningSpeechFingerprint } from '../learning/speech-configuration';
+import { getProviderMeta } from '../providers/tts-registry';
+import { remainingGeminiTtsRequests } from '../providers/shared/gemini-tts-quota';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { prepareJob } from 'thesidedoor-core/runtime/outbox';
@@ -631,6 +633,25 @@ export async function requestClassPreparation(
             };
         }
         admitted.classId = target.id;
+      }
+      if (requirements.ttsProvider === 'google') {
+        const generates = (skill: 'LISTENING' | 'SPEAKING') =>
+          requirements.skills[skill].state === 'REQUIRED' &&
+          (!admitted.intent || admitted.intent.skills.includes(skill));
+        // Allow headroom above the observed 14–16 dialogue turns, plus four references.
+        const needed =
+          (!admitted.deferAudio && generates('LISTENING') ? 20 : 0) +
+          (generates('SPEAKING') ? 4 : 0);
+        if (needed) {
+          const remaining = await remainingGeminiTtsRequests(
+            getProviderMeta('google').defaultModel,
+            availableAt
+          );
+          if (remaining < needed)
+            throw new PreparationConflictError(
+              `Gemini speech quota is low. Sotto estimates ${remaining} of 100 daily requests remain and needs a budget of ${needed} for this class. Try again after midnight Pacific time.`
+            );
+        }
       }
       await classPreparationGrant(database, admitted).create(preparationGrantSpec(admitted));
       const storage = classPreparationBackend(database, courseId);
