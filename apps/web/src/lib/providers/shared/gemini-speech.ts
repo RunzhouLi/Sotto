@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { z } from 'zod';
 import type { ProviderTransport } from 'thesidedoor-core/providers/transport';
@@ -71,11 +70,10 @@ class GeminiSpeech {
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
     const request = async () => {
       if ('voiceId' in options) {
-        const account = createHmac('sha256', this.apiKey.trim()).update(this.model).digest('hex');
-        // The fork's Gemini project allows ten requests per minute per model.
+        // All workers and keys can share one Google project. Reserve two of its ten RPM.
         for (;;) {
           signal.throwIfAborted();
-          const slot = await checkRateLimit(`gemini-tts:${account}`, 10, 60);
+          const slot = await checkRateLimit(`gemini-tts:${this.model}`, 8, 60);
           if (slot.allowed) break;
           await setTimeout(Math.max(1, slot.resetAt - Date.now()), undefined, { signal });
           if (await options.shouldStop?.()) throw new TtsParentStoppedError();

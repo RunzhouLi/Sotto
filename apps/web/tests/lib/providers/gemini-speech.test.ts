@@ -54,23 +54,25 @@ describe('Google Gemini speech', () => {
       },
     });
   });
-  it('waits for the shared minute window before dispatch and isolates model budgets', async () => {
+  it('shares eight requests per minute across credentials and isolates model budgets', async () => {
     wait.mockClear();
     quota.mockClear().mockResolvedValueOnce({ allowed: false, resetAt: Date.now() + 4000 });
     const authenticatedFetch = vi.fn(async () => new Response('denied', { status: 403 }));
-    for (const model of ['a', 'b']) {
-      const provider = new GeminiTtsProvider('private-value', { authenticatedFetch }, model);
+    for (const [index, model] of ['a', 'a', 'b'].entries()) {
+      const provider = new GeminiTtsProvider(`credential-${index}`, { authenticatedFetch }, model);
       await expect(provider.generateSpeech({ voiceId: 'Puck', text: 'Hallo' })).rejects.toThrow(
         '(403)'
       );
     }
     expect(wait).toHaveBeenCalledOnce();
     expect(wait.mock.calls[0][0]).toBeGreaterThan(3000);
-    expect(authenticatedFetch).toHaveBeenCalledTimes(2);
-    expect(quota).toHaveBeenCalledTimes(3);
-    expect(quota).toHaveBeenCalledWith(expect.stringMatching(/^gemini-tts:[a-f0-9]{64}$/), 10, 60);
-    expect(quota.mock.calls[0]).toEqual(quota.mock.calls[1]);
-    expect(quota.mock.calls[2]).not.toEqual(quota.mock.calls[1]);
+    expect(authenticatedFetch).toHaveBeenCalledTimes(3);
+    expect(quota.mock.calls).toEqual([
+      ['gemini-tts:a', 8, 60],
+      ['gemini-tts:a', 8, 60],
+      ['gemini-tts:a', 8, 60],
+      ['gemini-tts:b', 8, 60],
+    ]);
   });
   it('serializes Google speech and observes each throttled request before retrying', async () => {
     const url = geminiEndpoint('custom-tts');
