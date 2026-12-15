@@ -96,6 +96,11 @@ describe('welcome TTS provider language support', () => {
 });
 
 describe('supportsLanguage', () => {
+  it('supports German with both DashScope voice families', () => {
+    expect(supportsLanguage('qwen', 'qwen-audio-3.1-tts-flash', 'de')).toBe(true);
+    expect(supportsLanguage('qwen', 'qwen3-tts-flash', 'de')).toBe(true);
+  });
+
   it('returns true when model supports the language', () => {
     expect(supportsLanguage('elevenlabs', 'eleven_v3', 'es')).toBe(true);
     expect(supportsLanguage('elevenlabs', 'eleven_v3', 'ja')).toBe(true);

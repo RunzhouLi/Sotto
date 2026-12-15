@@ -235,9 +235,12 @@ export function SettingsForm({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          preferredTtsModel: ttsModels.some((model) => model.id === preferredTtsModel)
-            ? preferredTtsModel
-            : null,
+          preferredTtsModel:
+            selectedTtsProvider === 'qwen'
+              ? undefined
+              : ttsModels.some((model) => model.id === preferredTtsModel)
+                ? preferredTtsModel
+                : null,
           preferredSttModel: sttModels.some((model) => model.id === preferredSttModel)
             ? preferredSttModel
             : null,
@@ -550,7 +553,9 @@ export function SettingsForm({
                 ttsModels.some((model) => model.id === preferredTtsModel) ? preferredTtsModel : ''
               }
               onChange={(event) => setPreferredTtsModel(event.target.value)}
-              disabled={!ttsProviderAvailable || ttsModels.length === 0}
+              disabled={
+                selectedTtsProvider === 'qwen' || !ttsProviderAvailable || ttsModels.length === 0
+              }
               aria-label="Preferred text-to-speech model"
             >
               <option value="">
@@ -565,9 +570,11 @@ export function SettingsForm({
             <p className={styles.speechModelHint}>
               {selectedTtsProvider === 'disabled'
                 ? 'Text learning continues; listening and speaking are skipped until you turn audio on.'
-                : ttsModels.length > 0
-                  ? `${ttsModels.length} model${ttsModels.length === 1 ? '' : 's'} available for ${activeSpeechLanguageName}.`
-                  : `No ${activeSpeechLanguageName} TTS model is available on this provider.`}
+                : selectedTtsProvider === 'qwen'
+                  ? 'The Qwen voice under Reading engine determines the model.'
+                  : ttsModels.length > 0
+                    ? `${ttsModels.length} model${ttsModels.length === 1 ? '' : 's'} available for ${activeSpeechLanguageName}.`
+                    : `No ${activeSpeechLanguageName} TTS model is available on this provider.`}
             </p>
           </div>
 

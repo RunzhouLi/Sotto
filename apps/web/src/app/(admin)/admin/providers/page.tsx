@@ -1,5 +1,5 @@
 import { qwenConfigured } from '@/lib/providers/tts/qwen/config';
-import { qwenSpeaker, qwenPreset } from '@/lib/providers/tts/qwen/voices';
+import { qwenSpeaker, qwenPreset, nativeQwenVoices } from '@/lib/providers/tts/qwen/voices';
 import { auth } from '@/lib/auth';
 import { getAutoModelConfig, resolveDisabledSystemAiProviders } from '@/lib/auto-model-config';
 import { listAiProviders, listByokProviders } from '@/lib/byok';
@@ -145,7 +145,7 @@ export default async function AdminProvidersPage() {
       <ProvidersTabs
         speech={{
           qwenAvailable: qwenConfigured(),
-          initialQwenPreset: qwenPreset(user.voicePreferences[0]?.voiceId),
+          initialQwenPreset: qwenPreset(user.voicePreferences[0]?.voiceId ?? nativeQwenVoices[0]),
           initialEndpoint: infra.ttsBaseUrl ?? '',
           initialModel:
             selected === 'local'

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/api-keys';
 import { detectAudioFormat } from '@/lib/audio-format';
+import { qwenVoiceModel } from '@/lib/providers/tts/qwen/voices';
 import { voicePreviewSchema } from '@/lib/validations';
 import { checkRateLimit } from '@/lib/redis';
 import { estimateTtsCost, getProviderMeta, type TtsProviderId } from '@/lib/providers/tts-registry';
@@ -71,7 +72,8 @@ export async function POST(request: NextRequest) {
       providerName,
       { userId, authorize, credential: saved, signal: request.signal },
       credentials?.apiKey,
-      credentials?.extraData
+      credentials?.extraData,
+      providerName === 'qwen' ? qwenVoiceModel(voiceId) : undefined
     );
     if (
       ![

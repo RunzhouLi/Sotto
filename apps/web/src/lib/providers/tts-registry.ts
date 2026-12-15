@@ -1,3 +1,4 @@
+import { nativeQwenModel, qwenModel } from './tts/qwen/voices';
 import { providerCredentialForm } from '@/lib/providers/shared/credential-fields';
 /**
  * Declarative TTS provider registry: capabilities, auth config, language
@@ -101,7 +102,6 @@ const {
   playhtPlay3Mini: LANG_PLAYHT,
 } = TTS_LANGUAGE_SUPPORT_SETS;
 
-const qwenModel = 'qwen3-tts-flash';
 const geminiModel = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-tts';
 const geminiAuth = providerCredentialForm('google', 'text');
 
@@ -596,12 +596,18 @@ const TTS_PROVIDERS: Record<TtsProviderId, TtsProviderMeta> = {
         tier: 'standard',
         supportedLanguages: LANG_QWEN3,
       },
+      {
+        id: nativeQwenModel,
+        displayName: 'Qwen Audio 3.1 TTS Flash',
+        tier: 'standard',
+        supportedLanguages: new Set(['zh', 'en', 'de', 'it', 'pt', 'ja', 'ko', 'fr', 'vi', 'id']),
+      },
     ],
     supportsAudioTags: false,
     docsUrl: null,
     qualityTier: 'standard',
     platformCostPerKChar: 0,
-    modelsWithoutTextContext: [qwenModel],
+    modelsWithoutTextContext: [qwenModel, nativeQwenModel],
     languageDetection: 'recommended',
     languageParam: 'language_type',
     voicesAreCrossLingual: true,

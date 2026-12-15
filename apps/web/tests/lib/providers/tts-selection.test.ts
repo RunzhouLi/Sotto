@@ -28,6 +28,12 @@ beforeEach(() => {
 describe('personal speech selection', () => {
   it('never falls back to another cloud key for Qwen', async () => {
     state.provider = 'qwen';
+    expect(
+      selectedTtsModel(
+        { preferredTtsProvider: 'qwen', preferredTtsModel: 'qwen-audio-3.1-tts-flash' },
+        'qwen'
+      )
+    ).toBe('qwen-audio-3.1-tts-flash');
     state.key = true;
     vi.stubEnv('DASHSCOPE_API_KEY', '');
     expect(await canResolveTts('learner')).toBe(false);

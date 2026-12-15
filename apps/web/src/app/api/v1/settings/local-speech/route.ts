@@ -4,7 +4,7 @@ import { authenticateRequest } from '@/lib/api-keys';
 import { errorResponse } from '@/lib/api-response';
 import { prismaUnfiltered } from '@/lib/prisma';
 import { qwenConfigured } from '@/lib/providers/tts/qwen/config';
-import { qwenSpeaker, qwenPresetId } from '@/lib/providers/tts/qwen/voices';
+import { qwenSpeaker, qwenPresetId, qwenVoiceModel } from '@/lib/providers/tts/qwen/voices';
 import { localSpeechSettingsSchema } from '@/lib/validations';
 import { getSiteConfig, setSiteConfig } from '@/lib/site-config';
 import { invalidateServerInfra } from '@/lib/server-config';
@@ -220,7 +220,12 @@ export async function PATCH(request: NextRequest) {
         where: { id: identity.userId },
         data: {
           preferredTtsProvider: selection.mode === 'configured' ? null : selection.mode,
-          preferredTtsModel: selection.mode === 'local' ? selection.model : null,
+          preferredTtsModel:
+            selection.mode === 'local'
+              ? selection.model
+              : selection.mode === 'qwen'
+                ? qwenVoiceModel(selection.voice)
+                : null,
         },
         select: { preferredTtsProvider: true, preferredTtsModel: true },
       });

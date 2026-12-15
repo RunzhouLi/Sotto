@@ -1,3 +1,4 @@
+import { qwenVoiceModel } from './tts/qwen/voices';
 import { qwenConfigured, qwenConnection, qwenProfile } from './tts/qwen/config';
 import { type VoiceMatchMetadata } from '../voice-pool';
 import type { TtsProviderId } from './tts-registry';
@@ -335,7 +336,7 @@ async function createTtsProviderBare(
         throw new Error('Qwen uses only the server DashScope credential.');
       const { QwenTtsProvider } = await import('./tts/qwen/provider');
       assertTtsModelAvailable(providerId, model ?? getProviderMeta(providerId).defaultModel);
-      const connection = qwenConnection();
+      const connection = qwenConnection(model);
       onEndpoint?.(connection.endpoint, connection.apiKey);
       const transport = await createSottoProviderTransport(execution, [
         { method: 'POST', url: connection.endpoint },
@@ -575,6 +576,11 @@ export async function resolveTtsProvider(context: {
   if (!requestedModel) {
     const { model } = await getAutoModelConfig();
     if (model.ttsProvider === requestedProvider) requestedModel = model.ttsModel;
+  }
+  if (requestedProvider === 'qwen') {
+    requestedModel ??= qwenVoiceModel((await qwenProfile(prismaUnfiltered, userId)).voice);
+    if (language && !supportsLanguage(requestedProvider, requestedModel, language))
+      throw new Error('The selected Qwen voice does not support this language.');
   }
   const resolvedModel = resolveModelForLanguage(requestedProvider, requestedModel);
 

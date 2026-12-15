@@ -15,7 +15,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { captureSpeechAvailability } from '../providers/shared/speech-availability';
 import { captureSottoExecutionCredential } from '../sidedoor/credentials/runtime/credential-execution';
 import { isSpeechDisabled, selectedTtsModel } from '../providers/tts';
-import { getDefaultModelForLanguage } from '../tts-language-support';
+import { supportsLanguage } from '../tts-language-support';
 import { qwenConnection } from '../providers/tts/qwen/config';
 import { getAutoModelConfig } from '../auto-model-config';
 
@@ -90,8 +90,9 @@ export async function resolveSkillRequirementsInTransaction(
   ): Promise<string | null> => {
     if (!provider) return null;
     if (scope === 'tts' && provider === 'qwen') {
-      qwenConnection();
-      if (!getDefaultModelForLanguage(provider, context.targetLang))
+      const model = user.preferredTtsModel ?? getProviderMeta(provider).defaultModel;
+      qwenConnection(model);
+      if (!supportsLanguage(provider, model, context.targetLang))
         throw new LearningConfigurationError('Qwen does not support this course language.');
       return provider;
     }

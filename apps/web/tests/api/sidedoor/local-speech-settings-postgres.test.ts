@@ -166,6 +166,11 @@ suite('atomic explicit local speech settings with canonical PostgreSQL authority
         tx.userVoicePreference.findFirst({ where: { userId: 'alice', speaker: 'qwen:HOST' } })
       )
     ).toMatchObject({ voiceId: 'Serena@0.9' });
+    expect((await state()).profile.preferredTtsModel).toBe('qwen3-tts-flash');
+    expect(
+      (await patch(await request({ ...selection, voice: 'xunanchuan_v3.1', speed: 0.95 }))).status
+    ).toBe(200);
+    expect((await state()).profile.preferredTtsModel).toBe('qwen-audio-3.1-tts-flash');
     expect((await patch(await request({ mode: 'google' }))).status).toBe(200);
     const after = await state();
     expect(after.profile.preferredTtsProvider).toBe('google');

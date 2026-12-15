@@ -175,6 +175,10 @@ suite('speech tooling uses complete canonical credentials', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('audio/wav');
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(ttsTone().length);
+    const native = await preview.POST(request('preview', { ...body, voiceId: 'xunanchuan_v3.1' }));
+    expect(native.status).toBe(200);
+    expect((await native.arrayBuffer()).byteLength).toBe(ttsTone().length);
+    expect(sent.at(-2)?.url).toMatch(/SpeechSynthesizer$/);
     expect(sent.at(-1)?.headers.has('authorization')).toBe(false);
   });
 

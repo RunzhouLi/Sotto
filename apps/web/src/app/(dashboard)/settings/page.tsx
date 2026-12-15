@@ -1,5 +1,5 @@
 import { qwenConfigured } from '@/lib/providers/tts/qwen/config';
-import { qwenSpeaker, qwenPreset } from '@/lib/providers/tts/qwen/voices';
+import { qwenSpeaker, qwenPreset, nativeQwenVoices } from '@/lib/providers/tts/qwen/voices';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ONBOARDING_TAG_SLUGS } from '@/lib/tag-icons';
@@ -107,7 +107,7 @@ export default async function SettingsPage() {
   ]);
   const hasQwen = qwenConfigured();
   if (hasQwen) accessibleTtsProviders.add('qwen');
-  const preset = qwenPreset(user.voicePreferences[0]?.voiceId);
+  const preset = qwenPreset(user.voicePreferences[0]?.voiceId ?? nativeQwenVoices[0]);
   const accessibleAiProviders = new Set<string>([
     ...effectiveAiKeys.filter((k) => k.isValid).map((k) => k.provider),
   ]);

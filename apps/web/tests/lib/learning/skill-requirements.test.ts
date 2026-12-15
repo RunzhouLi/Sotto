@@ -147,6 +147,17 @@ suite('learner speech access with canonical PostgreSQL credential selection', ()
     expect(selected.ttsProvider).toBe('qwen');
     expect(selected.skills.LISTENING.state).toBe('REQUIRED');
     expect(selected.sttProvider).toBeNull();
+    await fixture.transaction((tx) =>
+      tx.user.update({
+        where: { id: 'alice' },
+        data: { preferredTtsModel: 'qwen-audio-3.1-tts-flash' },
+        select: { id: true },
+      })
+    );
+    expect((await requirements()).ttsProvider).toBe('qwen');
+    await expect(
+      resolveSkillRequirements(await execution(), { ...context, targetLang: 'ru' })
+    ).rejects.toThrow(/support/);
     vi.stubEnv('DASHSCOPE_API_KEY', undefined);
   });
   it('honors disabled audio despite invalid configured speech credentials', async () => {

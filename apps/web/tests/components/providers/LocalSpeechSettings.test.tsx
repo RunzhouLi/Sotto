@@ -48,6 +48,7 @@ describe('explicit local speech settings', () => {
     render(<LocalSpeechSettings {...props} qwenAvailable initialMode="google" />);
     await userEvent.selectOptions(await screen.findByLabelText('Reading engine'), 'qwen');
     expect(screen.getByLabelText('Qwen speech speed')).toHaveValue('0.85');
+    expect(screen.getByRole('group', { name: /Native speed/ })).toBeVisible();
     await userEvent.selectOptions(screen.getByLabelText('Qwen speech speed'), '0.8');
     await userEvent.selectOptions(screen.getByLabelText('Qwen voice'), 'Serena');
     await userEvent.click(screen.getByRole('button', { name: 'Save reading engine' }));

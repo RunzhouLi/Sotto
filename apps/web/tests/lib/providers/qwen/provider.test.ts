@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QwenTtsProvider } from '@/lib/providers/tts/qwen/provider';
 import { ttsTone } from '../../../helpers/runtime/tts-tone';
-import { qwenPreset } from '@/lib/providers/tts/qwen/voices';
+import { qwenPreset, qwenVoiceModel } from '@/lib/providers/tts/qwen/voices';
 import { qwenConnection } from '@/lib/providers/tts/qwen/config';
 import { createProviderTransport } from 'thesidedoor-core/providers/transport';
 
@@ -19,7 +19,8 @@ const success = () =>
 
 function fixture(id?: string) {
   vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
-  const connection = qwenConnection();
+  const preset = qwenPreset(id);
+  const connection = qwenConnection(qwenVoiceModel(preset.voice));
   const implementation = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => success());
   const transport = createProviderTransport({
     rules: [{ method: 'POST', url: connection.endpoint }],
@@ -27,7 +28,7 @@ function fixture(id?: string) {
     implementation,
   });
   const downloadMedia = vi.fn(async () => audio);
-  const provider = new QwenTtsProvider(connection, transport, { downloadMedia }, qwenPreset(id));
+  const provider = new QwenTtsProvider(connection, transport, { downloadMedia }, preset);
   return { implementation, downloadMedia, provider };
 }
 
@@ -60,6 +61,34 @@ describe('Qwen speech', () => {
     });
     expect(test.provider.getVoiceId('HOST')).toBe('Lenn');
     expect(test.provider.getVoiceId('EXPERT')).not.toBe('Lenn');
+  });
+
+  it('requests German native speed once and never stretches the result twice', async () => {
+    const test = fixture('xunanchuan_v3.1');
+    const voiceId = test.provider.getVoiceId('HOST');
+    expect(test.provider.getVoiceId('EXPERT')).toMatch(/_v3[.]1$/);
+    expect(
+      await test.provider.generateSpeech({ voiceId, text: 'Guten Tag.', language: 'de-DE' })
+    ).toEqual(audio);
+    const request = new Request(...test.implementation.mock.calls[0]);
+    expect(request.url).toBe(
+      'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
+    );
+    expect(await request.json()).toEqual({
+      model: 'qwen-audio-3.1-tts-flash',
+      input: {
+        text: 'Guten Tag.',
+        voice: 'xunanchuan_v3.1',
+        language_hints: ['de'],
+        format: 'wav',
+        sample_rate: 24000,
+        rate: 0.85,
+      },
+    });
+    expect(quota).toHaveBeenCalledWith('qwen-tts:qwen-audio-3.1-tts-flash', 180, 60);
+    await expect(test.provider.generateSpeech({ voiceId: 'Lenn', text: 'Hi' })).rejects.toThrow(
+      /voice/
+    );
   });
 
   it('keeps the original WAV for an explicit full-speed preset', async () => {

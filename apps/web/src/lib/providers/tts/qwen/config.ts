@@ -1,11 +1,11 @@
 import type { Prisma } from '@/generated/prisma/client';
-import { qwenSpeaker, qwenPreset } from './voices';
+import { qwenSpeaker, qwenPreset, nativeQwenModel, qwenModel } from './voices';
 
 export function qwenConfigured() {
   return Boolean(process.env.DASHSCOPE_API_KEY?.trim());
 }
 
-export function qwenConnection() {
+export function qwenConnection(model: string = qwenModel) {
   const apiKey = process.env.DASHSCOPE_API_KEY?.trim();
   if (!apiKey) throw new Error('DASHSCOPE_API_KEY is not configured.');
   const workspace = process.env.DASHSCOPE_WORKSPACE_ID?.trim();
@@ -14,7 +14,11 @@ export function qwenConnection() {
   const host = workspace ? `${workspace}.cn-beijing.maas.aliyuncs.com` : 'dashscope.aliyuncs.com';
   return {
     apiKey,
-    endpoint: `https://${host}/api/v1/services/aigc/multimodal-generation/generation`,
+    model,
+    endpoint:
+      model === nativeQwenModel
+        ? `https://${host}/api/v1/services/audio/tts/SpeechSynthesizer`
+        : `https://${host}/api/v1/services/aigc/multimodal-generation/generation`,
   };
 }
 

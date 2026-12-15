@@ -9,7 +9,7 @@ import type { SpeechParams, TtsProvider } from '../../tts';
 import { getProviderMeta } from '../../tts-registry';
 import { QWEN_VOICE_POOL, selectVoiceSetFromPool } from '../../tts-voices';
 import type { qwenConnection } from './config';
-import type { qwenPreset } from './voices';
+import { nativeQwenModel, qwenVoiceForModel, qwenVoiceModel, type qwenPreset } from './voices';
 import { adjustWavTempo } from '@/lib/audio/tts-media';
 
 const languages: Record<string, string> = {
@@ -43,32 +43,47 @@ export class QwenTtsProvider implements TtsProvider {
   }
 
   getModelId() {
-    return getProviderMeta(this.providerId).defaultModel;
+    return this.connection.model;
   }
 
   getVoiceId(speaker: string, episodeId = 'default') {
-    if (speaker === 'HOST' || speaker === 'GUEST') return this.preset.voice;
+    const primary = qwenVoiceForModel(this.preset.voice, this.getModelId());
+    if (speaker === 'HOST' || speaker === 'GUEST') return primary;
     return selectVoiceSetFromPool(
-      QWEN_VOICE_POOL.filter((v) => v.id !== this.preset.voice),
+      QWEN_VOICE_POOL.filter((v) => v.id !== primary && qwenVoiceModel(v.id) === this.getModelId()),
       episodeId,
       1
     )[0].id;
   }
 
   async generateSpeech(params: SpeechParams) {
-    if (!QWEN_VOICE_POOL.some((voice) => voice.id === params.voiceId))
+    if (
+      !QWEN_VOICE_POOL.some((voice) => voice.id === params.voiceId) ||
+      qwenVoiceModel(params.voiceId) !== this.getModelId()
+    )
       throw new Error('Unknown Qwen voice');
     const text = stripInlineAudioTags(params.text);
     if (!text.trim() || Array.from(text).length > getProviderMeta(this.providerId).maxSegmentChars)
       throw new Error('Invalid Qwen speech text length');
     const timeout = AbortSignal.timeout(105_000);
     const signal = params.signal ? AbortSignal.any([params.signal, timeout]) : timeout;
+    const native = this.getModelId() === nativeQwenModel;
+    const language = params.language?.toLowerCase().split('-')[0];
     const body = JSON.stringify({
       model: this.getModelId(),
       input: {
         text,
         voice: params.voiceId,
-        language_type: languages[params.language?.toLowerCase().split('-')[0] ?? ''] ?? 'Auto',
+        ...(native
+          ? {
+              format: 'wav',
+              sample_rate: 24000,
+              rate: this.renderSpeed,
+              ...(language && !['zh', 'en'].includes(language)
+                ? { language_hints: [language] }
+                : {}),
+            }
+          : { language_type: languages[language ?? ''] ?? 'Auto' }),
       },
     });
     let retries = 0;
@@ -106,7 +121,7 @@ export class QwenTtsProvider implements TtsProvider {
         if (url.protocol === 'http:') url.protocol = 'https:';
         const audio = Buffer.from(await this.media.downloadMedia(url.href, { signal }));
         if (detectAudioFormat(audio).ext !== 'wav') throw new Error('Invalid Qwen WAV audio');
-        return adjustWavTempo(audio, this.renderSpeed, { signal });
+        return native ? audio : adjustWavTempo(audio, this.renderSpeed, { signal });
       }
       await response.text();
       if (response.status !== 429 || retries >= 3)

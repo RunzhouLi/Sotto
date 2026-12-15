@@ -72,6 +72,9 @@ describe('captured speech configuration', () => {
     const captured = await requirements();
     expect(captured.ttsProvider).toBe('qwen');
     const initial = await learningSpeechFingerprint(database, authorize, captured);
+    state.user.preferredTtsModel = 'qwen-audio-3.1-tts-flash';
+    expect(await learningSpeechFingerprint(database, authorize, captured)).not.toBe(initial);
+    state.user.preferredTtsModel = null;
     preference.voiceId = 'Lenn@0.9';
     expect(await learningSpeechFingerprint(database, authorize, captured)).not.toBe(initial);
     preference.voiceId = 'Serena';

@@ -91,6 +91,7 @@ describe('settings speech selection', () => {
     expect(screen.getByLabelText('Reading engine')).toHaveValue('qwen');
     expect(screen.getByLabelText('Qwen voice')).toHaveValue('Serena');
     expect(screen.getByLabelText('Qwen speech speed')).toHaveValue('0.95');
+    expect(screen.getByRole('option', { name: 'Xu Nanchuan' })).toBeInTheDocument();
     expect(screen.getByLabelText('Preferred speech-to-text model')).toBeEnabled();
     vi.unstubAllEnvs();
   });

@@ -35,6 +35,12 @@ const props = {
 };
 
 describe('profile speech model choices', () => {
+  it('selects the Qwen model through the voice without blocking transcription', () => {
+    render(<SettingsForm {...props} selectedTtsProvider="qwen" ttsProviderAvailable />);
+    expect(screen.getByLabelText('Preferred text-to-speech model')).toBeDisabled();
+    expect(screen.getByLabelText('Preferred speech-to-text model')).toBeEnabled();
+    expect(screen.getByText(/Qwen voice under Reading engine/)).toBeVisible();
+  });
   it('filters speech models by the German course rather than the English interface preference', () => {
     render(
       <SettingsForm

@@ -72,10 +72,10 @@ export async function learningSpeechFingerprint(
   ] as const) {
     if (!provider) continue;
     if (scope === 'tts' && provider === 'qwen') {
-      const connection = qwenConnection();
+      const connection = qwenConnection(user.preferredTtsModel ?? undefined);
       fingerprints.tts = {
         provider,
-        model: getProviderMeta(provider).defaultModel,
+        model: connection.model,
         ...(await qwenProfile(database, actor.userId)),
         credential: createHmac('sha256', connection.apiKey)
           .update(connection.endpoint)

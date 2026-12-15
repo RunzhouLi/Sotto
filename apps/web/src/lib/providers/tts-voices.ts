@@ -7,7 +7,7 @@
  */
 
 import { scoreToneMatch, type VoiceMatchMetadata } from '../voice-pool';
-import { qwenVoices } from './tts/qwen/voices';
+import { qwenVoices, nativeQwenNames } from './tts/qwen/voices';
 import { infra } from '../server-config';
 
 export interface ProviderVoice {
@@ -17,10 +17,10 @@ export interface ProviderVoice {
   character: string;
 }
 
-export const QWEN_VOICE_POOL: ProviderVoice[] = qwenVoices.map((id, index) => ({
+export const QWEN_VOICE_POOL: ProviderVoice[] = qwenVoices.map((id) => ({
   id,
-  name: id,
-  gender: index % 2 ? 'female' : 'male',
+  name: id in nativeQwenNames ? nativeQwenNames[id as keyof typeof nativeQwenNames] : id,
+  gender: ['xunanchuan_v3.1', 'Lenn', 'Neil', 'Kai', 'Ryan'].includes(id) ? 'male' : 'female',
   character: 'clear narrator',
 }));
 

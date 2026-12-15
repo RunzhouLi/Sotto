@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  qwenVoices,
+  nativeQwenVoices,
+  nativeQwenNames,
+  classicQwenVoices,
   qwenVoice,
   qwenSpeeds,
   type qwenPreset,
@@ -238,9 +240,18 @@ export function LocalSpeechSettings({
               disabled={busy || !qwenAvailable}
               onChange={(event) => setVoice(qwenVoice(event.target.value))}
             >
-              {qwenVoices.map((id) => (
-                <option key={id}>{id}</option>
-              ))}
+              <optgroup label="Qwen Audio 3.1 · Native speed">
+                {nativeQwenVoices.map((id) => (
+                  <option key={id} value={id}>
+                    {nativeQwenNames[id]}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Qwen3 · Pitch-preserving speed">
+                {classicQwenVoices.map((id) => (
+                  <option key={id}>{id}</option>
+                ))}
+              </optgroup>
             </select>
             <label htmlFor="qwen-speed">Qwen speech speed</label>
             <select

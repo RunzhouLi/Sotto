@@ -190,6 +190,18 @@ describe('assignVoicesForEpisode', () => {
     expect(voices[1].voiceId).not.toBe('Serena');
   });
 
+  it('keeps both speakers on the native-speed model pinned to an episode', async () => {
+    mockEpisodeFindUniqueOrThrow.mockResolvedValue({
+      userId: 'alice',
+      ttsModel: 'qwen-audio-3.1-tts-flash',
+    });
+    await assignVoicesForEpisode('lesson', [{ name: 'HOST' }, { name: 'EXPERT' }], 'qwen');
+    const voices = mockEpisodeVoiceCreateMany.mock.calls[0][0].data;
+    expect(voices[0].voiceId).toBe('xunanchuan_v3.1');
+    expect(voices[1].voiceId).toMatch(/_v3[.]1$/);
+    expect(voices[1].voiceId).not.toBe(voices[0].voiceId);
+  });
+
   it('uses provider-specific deterministic voice pools', async () => {
     await assignVoicesForEpisode(
       'pod-1',

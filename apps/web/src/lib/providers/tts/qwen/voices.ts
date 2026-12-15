@@ -1,5 +1,18 @@
-// Qwen3-TTS-Flash system voices with German support. The first is the profile default.
-export const qwenVoices = [
+export const qwenModel = 'qwen3-tts-flash';
+export const nativeQwenModel = 'qwen-audio-3.1-tts-flash';
+export const nativeQwenVoices = [
+  'xunanchuan_v3.1',
+  'longanhuan_v3.1',
+  'longanlingxin_v3.1',
+  'longanfengyue_v3.1',
+] as const;
+export const nativeQwenNames: Record<(typeof nativeQwenVoices)[number], string> = {
+  'xunanchuan_v3.1': 'Xu Nanchuan',
+  'longanhuan_v3.1': 'Long Anhuan',
+  'longanlingxin_v3.1': 'Long Anlingxin',
+  'longanfengyue_v3.1': 'Long Anfengyue',
+};
+export const classicQwenVoices = [
   'Lenn',
   'Serena',
   'Neil',
@@ -9,7 +22,18 @@ export const qwenVoices = [
   'Ryan',
   'Cherry',
 ] as const;
+export const qwenVoices = [...nativeQwenVoices, ...classicQwenVoices] as const;
 export const qwenSpeaker = 'qwen:HOST';
+
+export function qwenVoiceModel(id: string) {
+  return nativeQwenVoices.some((voice) => voice === id) ? nativeQwenModel : qwenModel;
+}
+
+export function qwenVoiceForModel(id: string, model: string) {
+  if (qwenVoiceModel(id) === model) return id;
+  // A queued episode can still be pinned to the previously selected model.
+  return model === nativeQwenModel ? nativeQwenVoices[0] : classicQwenVoices[0];
+}
 
 export const qwenSpeeds = [0.75, 0.8, 0.85, 0.9, 0.95, 1] as const;
 export const defaultQwenSpeed = 0.85;
@@ -31,5 +55,5 @@ export function qwenPresetId(
 }
 
 export function qwenVoice(preference?: string | null) {
-  return qwenVoices.find((voice) => voice === preference) ?? qwenVoices[0];
+  return qwenVoices.find((voice) => voice === preference) ?? classicQwenVoices[0];
 }

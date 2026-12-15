@@ -41,7 +41,7 @@ describe('getVoiceCatalog', () => {
   describe('fixed-set providers', () => {
     it('lists the German Qwen voices without a BYOK request', async () => {
       expect((await getVoiceCatalog('qwen')).map((voice) => voice.id)).toEqual(
-        expect.arrayContaining(['Lenn', 'Serena'])
+        expect.arrayContaining(['Lenn', 'Serena', 'xunanchuan_v3.1'])
       );
     });
     it('offers Gemini voices without a sidecar', async () => {
