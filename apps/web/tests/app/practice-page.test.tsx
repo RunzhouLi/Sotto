@@ -50,3 +50,14 @@ it('does not fall back to another course for an unowned selection', async () => 
   expect(screen.getByText('Course not found.')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'German' })).not.toBeInTheDocument();
 });
+
+it('checks the saved session belongs to both the selected course and the learner', async () => {
+  boundary.courses.mockResolvedValueOnce([]);
+  render(await PracticePage({ searchParams: Promise.resolve({ course: 'de', session: 'wrong' }) }));
+  expect(boundary.courses).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { id: 'de', userId: 'learner', practiceSessions: { some: { id: 'wrong' } } },
+    })
+  );
+  expect(screen.getByText('Course not found.')).toBeVisible();
+});

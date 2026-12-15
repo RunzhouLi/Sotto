@@ -24,7 +24,13 @@ function langLabel(code: string): string {
 }
 
 interface PracticePageProps {
-  searchParams?: Promise<{ course?: string; target?: string; auto?: string; kind?: string }>;
+  searchParams?: Promise<{
+    course?: string;
+    session?: string;
+    target?: string;
+    auto?: string;
+    kind?: string;
+  }>;
 }
 
 export default async function PracticePage({ searchParams }: PracticePageProps) {
@@ -33,8 +39,13 @@ export default async function PracticePage({ searchParams }: PracticePageProps) 
   if (!userId) return null;
   const params = (await searchParams) ?? {};
 
+  const sessionId = params.course ? params.session : undefined;
   const courses = await prisma.course.findMany({
-    where: { userId, ...(params.course ? { id: params.course } : {}) },
+    where: {
+      userId,
+      ...(params.course ? { id: params.course } : {}),
+      ...(sessionId ? { practiceSessions: { some: { id: sessionId } } } : {}),
+    },
     select: { id: true, targetLang: true, curriculum: { select: { title: true } } },
     orderBy: { createdAt: 'desc' },
   });
@@ -64,12 +75,17 @@ export default async function PracticePage({ searchParams }: PracticePageProps) 
         <div className={styles.panels}>
           {courses.map((course) => (
             <PracticePanel
-              key={course.id}
+              key={sessionId || course.id}
+              initialSessionId={sessionId}
               courseId={course.id}
               courseName={course.curriculum?.title ?? langLabel(course.targetLang)}
-              initialFocusTargetId={params.course === course.id ? (params.target ?? null) : null}
-              initialAutoMode={params.course === course.id ? (params.auto ?? null) : null}
-              initialKind={params.course === course.id ? (params.kind ?? null) : null}
+              initialFocusTargetId={
+                !sessionId && params.course === course.id ? (params.target ?? null) : null
+              }
+              initialAutoMode={
+                !sessionId && params.course === course.id ? (params.auto ?? null) : null
+              }
+              initialKind={!sessionId && params.course === course.id ? (params.kind ?? null) : null}
             />
           ))}
         </div>

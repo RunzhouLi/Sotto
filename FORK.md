@@ -4,6 +4,9 @@
 
 ## 定制范围
 
+- 首页按语言对显示当前等级、已通过课时和继续入口，展开后可查看历史、材料与设置。要建立系列，按 `系列名 #1 · 标题.txt` 命名单份材料，每节单独分析后，从学习地图选择教学重点生成完整练习。目录按数字序号排序，相同课程、系列和编号只展示最近一次可用的完整练习。历史仍保留在练习页，正课和测级结果不变。
+- 材料分析时，模型可能抄对德语引文却算错字符或 UTF-8 字节位置。只对指定文本块中完整且唯一的引文重算位置，再按原流程验证来源、覆盖范围和原文。已保存的引文仍严格核对。
+
 - `apps/web/Dockerfile` 和 `Dockerfile.workers-base` 固定 Codex CLI 0.177.4。0.160.0 无法列出 Astra。容器默认使用 `CODEX_MODEL=gpt-6.3-astra` 和 `CODEX_MODEL_REASONING_EFFORT=medium`，已保存的选择优先。订阅仍由 credential-sync 同步。
 - `apps/web/src/lib/codex-client.ts` 为原始 PDF 页面保留独立 HTTP 请求、实际版本头和完整图片。已接受的版本为 0.160.0 和 0.177.4。升级 CLI 时同步更新测试和镜像检查，并用扫描件实测。
 - `apps/web/src/lib/providers/shared/gemini-speech.ts` 直接调用 Google，注册名为 `google`。在设置的语音 BYOK 中保存一次 Google API 密钥，转写和朗读共享此凭据，文字生成可以继续使用 Codex。凭据通过 Sidedoor 校验、授权和计量。语音注册表、音色目录、请求校验和共享显示名称同时接入 Gemini。

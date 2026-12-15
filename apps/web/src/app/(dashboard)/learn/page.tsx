@@ -16,30 +16,10 @@ import styles from './page.module.css';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Learn' };
 
-const LEVEL_LABELS: Record<string, string> = {
-  A1: 'Beginner',
-  A2: 'Elementary',
-  B1: 'Intermediate',
-  B2: 'Upper-Intermediate',
-  C1: 'Advanced',
-  C2: 'Mastery',
-};
-
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const COURSE_TARGETS = Object.keys(LANG_LABELS).sort((a, b) =>
   langLabel(a).localeCompare(langLabel(b))
 );
-
-function levelLabel(level: string): string {
-  return LEVEL_LABELS[level] ?? level;
-}
-
-/** Fraction (0..1) of the CEFR ladder this level represents, for the strip fill. */
-function levelFraction(level: string): number {
-  const i = CEFR_ORDER.indexOf(level);
-  if (i < 0) return 0;
-  return (i + 1) / CEFR_ORDER.length;
-}
 
 function isAtOrAboveCurrentLevel(classLevel: string, currentLevel: string): boolean {
   return CEFR_ORDER.indexOf(classLevel) >= CEFR_ORDER.indexOf(currentLevel);
@@ -82,6 +62,42 @@ export default async function LearnPage() {
     },
     orderBy: { createdAt: 'desc' },
   });
+  // Project only the analysis identity from private snapshots, never their source text.
+  const sessions = await prisma.$queryRaw<
+    { courseId: string; id: string; name: string; completed: boolean }[]
+  >`
+    SELECT p."courseId", p.id, s.name, p.status = 'COMPLETED' AS completed
+    FROM "PracticeSession" p
+    JOIN "Course" c ON c.id = p."courseId"
+    JOIN "MaterialAnalysis" a ON a.id = p."learningSelection" #>> '{sourceFocus,analysisId}'
+      AND a."attachedCourseId" = c.id AND a."userId" = c."userId"
+    JOIN "MaterialAnalysisSource" s ON s."analysisId" = a.id
+    WHERE c."userId" = ${userId} AND p.kind = 'FULL' AND p.status IN ('ACTIVE', 'COMPLETED')
+      AND NOT EXISTS (
+        SELECT 1 FROM "MaterialAnalysisSource" other
+        WHERE other."analysisId" = a.id AND other.id <> s.id
+      )
+      AND s.name LIKE '% #% · %'
+    ORDER BY p."startedAt" DESC
+  `;
+  const series = new Map<
+    string,
+    { courseId: string; name: string; lessons: Map<number, (typeof sessions)[number]> }
+  >();
+  for (const session of sessions) {
+    const match = /^(.+) #([1-9]\d{0,3}) · (.+)\.[^.]+$/.exec(session.name);
+    if (!match) continue;
+    const key = JSON.stringify([session.courseId, match[1]]);
+    const group = series.get(key) ?? {
+      courseId: session.courseId,
+      name: match[1],
+      lessons: new Map(),
+    };
+    const number = Number(match[2]);
+    // A repeat practice run replaces only the shortcut. Older attempts stay in Practice.
+    if (!group.lessons.has(number)) group.lessons.set(number, { ...session, name: match[3] });
+    series.set(key, group);
+  }
   const primaryNativeLang = courses[0]?.nativeLang ?? 'en';
   const existingTargets = new Set(
     courses
@@ -93,18 +109,10 @@ export default async function LearnPage() {
   return (
     <main className={styles.root}>
       <header className={styles.header}>
-        <div className={styles.eyebrow}>Your courses</div>
         <h1 className={styles.title}>
-          Pick up <em>where you left off</em>.
+          Your <em>courses</em>
         </h1>
-        <p className={styles.subtitle}>
-          Each course moves through classes gated by mastery. Resume the next class, or sharpen a
-          single skill in ungated practice.
-        </p>
-        <CefrDisclaimer />
       </header>
-
-      {courses.length > 0 && <ActivityHeatmap data={activity} />}
 
       {courses.length === 0 ? (
         <section className={styles.empty}>
@@ -146,7 +154,7 @@ export default async function LearnPage() {
       ) : (
         <ul className={styles.courseList} role="list">
           {courses.map((course) => {
-            const pct = Math.round(levelFraction(course.currentLevel) * 100);
+            const passed = course.classes.filter((cls) => cls.status === 'PASSED').length;
             const isManualPlacement = course.placementSource === 'MANUAL';
             const courseTitle = course.curriculum?.title ?? langLabel(course.targetLang);
             const placementHref = `/learn/placement?native=${course.nativeLang}&target=${course.targetLang}`;
@@ -160,27 +168,28 @@ export default async function LearnPage() {
             return (
               <li key={course.id} className={styles.courseCard}>
                 <div className={styles.courseInfo}>
-                  <div className={styles.courseTop}>
-                    <span className={styles.courseEyebrow}>{langLabel(course.targetLang)}</span>
-                    <h2 className={styles.courseName}>{courseTitle}</h2>
-                  </div>
-                  <div className={styles.levelStrip}>
-                    <div className={styles.levelTop}>
-                      <span>Level</span>
-                      <span>
-                        <b>{course.currentLevel}</b> · {levelLabel(course.currentLevel)}
-                      </span>
-                    </div>
-                    <div
-                      className={styles.levelBar}
-                      role="progressbar"
-                      aria-valuenow={pct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={`CEFR progress: ${course.currentLevel}`}
-                    >
-                      <i style={{ width: `${pct}%` }} />
-                    </div>
+                  <h2 className={styles.courseName}>
+                    {langLabel(course.nativeLang)} <span aria-hidden="true">→</span>{' '}
+                    {langLabel(course.targetLang)}
+                    <span className={styles.level}>{course.currentLevel}</span>
+                  </h2>
+                  <span className={styles.meta}>
+                    {course.classes.length
+                      ? `${passed} / ${course.classes.length} passed`
+                      : 'No classes yet'}
+                  </span>
+                </div>
+                <div className={styles.sourcedRow}>
+                  <StartNextClass
+                    courseId={course.id}
+                    profileId={userId}
+                    activeClassId={activeClassId}
+                  />
+                </div>
+                <details className={styles.details}>
+                  <summary>Classes and course settings</summary>
+                  <div className={styles.contents}>
+                    <h3 className={styles.courseName}>{courseTitle}</h3>
                     {isManualPlacement && (
                       <p className={styles.manualHint}>
                         You set this level yourself. You can take a class now at{' '}
@@ -189,14 +198,9 @@ export default async function LearnPage() {
                         to confirm it first.
                       </p>
                     )}
-                  </div>
-                </div>
-                <div className={styles.sourcedRow}>
-                  <StartNextClass
-                    courseId={course.id}
-                    profileId={userId}
-                    activeClassId={activeClassId}
-                  >
+                    <div className={styles.sourcedRow}>
+                      <CourseClassHistory classes={course.classes} courseTitle={courseTitle} />
+                    </div>
                     <div className={styles.courseActions}>
                       <div className={styles.studyActions}>
                         <Link
@@ -250,46 +254,69 @@ export default async function LearnPage() {
                         Manage
                       </Link>
                     </div>
-                  </StartNextClass>
-                </div>
-                <div className={styles.sourcedRow}>
-                  <SourcedClassEntry courseId={course.id} activeClassId={activeClassId} />
-                </div>
-                <div className={styles.sourcedRow}>
-                  <PedagogySelector courseId={course.id} current={course.pedagogy} />
-                </div>
-                <div className={styles.sourcedRow}>
-                  <VocabularySupportSettings
-                    courseId={course.id}
-                    current={course.vocabularySupport}
-                  />
-                </div>
-                <div className={styles.sourcedRow}>
-                  <CourseNotesPanel
-                    courseId={course.id}
-                    nativeLang={course.nativeLang}
-                    targetLang={course.targetLang}
-                  />
-                </div>
-                <div className={styles.sourcedRow}>
-                  <CourseClassHistory classes={course.classes} courseTitle={courseTitle} />
-                </div>
+                    <div className={styles.sourcedRow}>
+                      <SourcedClassEntry courseId={course.id} activeClassId={activeClassId} />
+                    </div>
+                    <div className={styles.sourcedRow}>
+                      <PedagogySelector courseId={course.id} current={course.pedagogy} />
+                    </div>
+                    <div className={styles.sourcedRow}>
+                      <VocabularySupportSettings
+                        courseId={course.id}
+                        current={course.vocabularySupport}
+                      />
+                    </div>
+                    <div className={styles.sourcedRow}>
+                      <CourseNotesPanel
+                        courseId={course.id}
+                        nativeLang={course.nativeLang}
+                        targetLang={course.targetLang}
+                      />
+                    </div>
+                  </div>
+                </details>
               </li>
             );
           })}
         </ul>
       )}
 
-      <section className={styles.newCourse} aria-labelledby="new-course-heading">
-        <div className={styles.newCourseCopy}>
-          <h2 id="new-course-heading" className={styles.newCourseTitle}>
-            Start another language
-          </h2>
-          <p className={styles.newCourseText}>
-            Choose a new target language from {langLabel(primaryNativeLang)}. Existing courses stay
-            locked to one graph; retake placement inside that course if you want to recalibrate.
-          </p>
-        </div>
+      {Array.from(series, ([key, group]) => {
+        const course = courses.find((course) => course.id === group.courseId);
+        if (!course) return null;
+        const lessons = Array.from(group.lessons).sort(([a], [b]) => a - b);
+        const completed = lessons.filter(([, lesson]) => lesson.completed).length;
+        return (
+          <details className={styles.series} key={key} open>
+            <summary>
+              <span className={styles.eyebrow}>
+                Series · {langLabel(course.targetLang)} · {completed}/{lessons.length} complete
+              </span>
+              <span className={styles.courseName}>{group.name}</span>
+            </summary>
+            <ol>
+              {lessons.map(([number, lesson]) => (
+                <li key={lesson.id} value={number}>
+                  <Link
+                    href={`/learn/practice?course=${encodeURIComponent(group.courseId)}&session=${encodeURIComponent(lesson.id)}`}
+                  >
+                    <span>{lesson.name}</span>
+                    <span className={styles.meta}>{lesson.completed ? 'Review' : 'Open'} →</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </details>
+        );
+      })}
+      {courses.length > 0 && <ActivityHeatmap data={activity} />}
+      <CefrDisclaimer variant="compact" />
+      <details className={styles.newCourse}>
+        <summary className={styles.newCourseTitle}>Start another language</summary>
+        <p className={styles.newCourseText}>
+          Choose a new target language from {langLabel(primaryNativeLang)}. Existing courses stay
+          locked to one graph; retake placement inside that course if you want to recalibrate.
+        </p>
         <div className={styles.languageGrid}>
           {newCourseTargets.map((target) => {
             const exists = existingTargets.has(target);
@@ -314,7 +341,7 @@ export default async function LearnPage() {
             );
           })}
         </div>
-      </section>
+      </details>
     </main>
   );
 }

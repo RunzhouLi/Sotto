@@ -15,6 +15,7 @@ import {
 interface PracticePanelProps {
   courseId: string;
   courseName: string;
+  initialSessionId?: string;
   initialFocusTargetId?: string | null;
   initialAutoMode?: string | null;
   initialKind?: string | null;
@@ -94,6 +95,7 @@ function sessionState(session: Overview['recent'][number]): SessionState {
 export function PracticePanel({
   courseId,
   courseName,
+  initialSessionId,
   initialFocusTargetId = null,
   initialAutoMode = null,
   initialKind = null,
@@ -239,7 +241,7 @@ export function PracticePanel({
       setError('');
       setMessage('');
       try {
-        const res = await fetch(`/api/v1/practice/${sessionId}`);
+        const res = await fetch(`/api/v1/practice/${encodeURIComponent(sessionId)}`);
         if (!res.ok) {
           setError('That session could not be reopened. Start a new one.');
           void loadOverview();
@@ -307,7 +309,7 @@ export function PracticePanel({
       const sessionId = pendingSessionId.current;
       if (!sessionId) return;
       try {
-        const response = await fetch(`/api/v1/practice/${sessionId}`);
+        const response = await fetch(`/api/v1/practice/${encodeURIComponent(sessionId)}`);
         const data = (await response.json()) as StartResponse & {
           error?: string;
         };
@@ -351,18 +353,19 @@ export function PracticePanel({
   }, [phase, preparation, checkPreparation]);
 
   useEffect(() => {
-    if (!initialFocusTargetId || autoStarted.current) return;
+    if ((!initialSessionId && !initialFocusTargetId) || autoStarted.current) return;
     const kind = initialAutoMode === 'sentences' ? 'READING' : 'FULL';
     const timer = window.setTimeout(() => {
       if (autoStarted.current) return;
       autoStarted.current = true;
+      if (initialSessionId) return void resumeSession(initialSessionId);
       void startKind(kind, initialFocusTargetId);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialAutoMode, initialFocusTargetId, startKind]);
+  }, [initialAutoMode, initialFocusTargetId, initialSessionId, resumeSession, startKind]);
 
   useEffect(() => {
-    if (!initialKind || initialFocusTargetId || autoStarted.current) return;
+    if (!initialKind || initialSessionId || initialFocusTargetId || autoStarted.current) return;
     const normalizedKind = initialKind.toUpperCase();
     if (!KINDS.some((item) => item.kind === normalizedKind)) return;
     const timer = window.setTimeout(() => {
@@ -371,7 +374,7 @@ export function PracticePanel({
       void startKind(normalizedKind);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialFocusTargetId, initialKind, startKind]);
+  }, [initialFocusTargetId, initialKind, initialSessionId, startKind]);
 
   function backToOverview() {
     startController.current?.abort();

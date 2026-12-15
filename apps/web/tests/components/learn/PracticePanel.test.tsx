@@ -310,3 +310,22 @@ describe('PracticePanel durable generation', () => {
     ).toHaveLength(1);
   });
 });
+
+it('opens a saved series lesson once without creating a practice session', async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    jsonResponse(url === '/api/v1/practice/saved' ? savedExercises('saved') : OVERVIEW)
+  );
+  render(
+    <StrictMode>
+      <PracticePanel
+        courseId="de"
+        courseName="German"
+        initialSessionId="saved"
+        initialKind="FULL"
+      />
+    </StrictMode>
+  );
+  expect(await screen.findByText('Choose a greeting for Mia.')).toBeVisible();
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/practice/saved')).toHaveLength(1);
+  expect(fetchMock.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
+});
