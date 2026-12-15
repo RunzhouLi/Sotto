@@ -503,6 +503,31 @@ describe('bounded exact source analysis responses', () => {
       ).toThrow();
   });
 
+  it('locates verbatim provider quotes within their own chunk before checking every source field', () => {
+    const source = paste('😀 Grüße\nKurz: Test Test');
+    const prepared = window(analysis([source.snapshot]), source.chunks);
+    const exact = quote(prepared, 8, 13);
+    const drift = { ...exact, codePointStart: 7, utf8ByteEnd: exact.utf8ByteEnd - 1 };
+    const output = result(prepared, [focus(prepared, { citations: [drift] })]);
+    output.headings = [{ title: exact.quote, citations: [drift] }];
+    const read = () =>
+      parseMaterialFocusChunk(prepared, JSON.stringify(output), {
+        completion: 'COMPLETE',
+        locateQuotes: true,
+      });
+    expect(read().headings[0]?.citations).toEqual([exact]);
+    expect(read().focuses[0]?.citations).toEqual([exact]);
+    expect(() => parse(prepared, output)).toThrow();
+    for (const invalid of [
+      { ...drift, sourceId: 'other' },
+      { ...drift, quote: 'Kurz.' },
+      { ...drift, quote: 'Test' },
+    ]) {
+      output.focuses[0]!.citations = [invalid];
+      expect(read).toThrow();
+    }
+  });
+
   it('reconstructs an original heading split across exact chunk boundaries', () => {
     const source = paste('Passiv Präsens\nExamples follow', 'heading', 8);
     const input = analysis([source.snapshot]),

@@ -453,7 +453,7 @@ function validateHeading(
 export function parseMaterialFocusChunk(
   prepared: PreparedMaterialFocusChunk,
   content: string,
-  options: { completion: 'COMPLETE' | 'TRUNCATED' | 'UNKNOWN' }
+  options: { completion: 'COMPLETE' | 'TRUNCATED' | 'UNKNOWN'; locateQuotes?: boolean }
 ) {
   if (options.completion !== 'COMPLETE')
     throw new Error('Truncated or unknown output cannot complete source analysis.');
@@ -469,6 +469,29 @@ export function parseMaterialFocusChunk(
     result.coverage.codePointEnd !== prepared.unit.source.codePointEnd
   )
     throw new Error('A chunk result must account for the complete exact primary interval.');
+  // Models can copy the exact quote but miscount Unicode offsets. Only a unique
+  // match in the declared chunk is unambiguous. Stored citations stay strict.
+  if (options.locateQuotes) {
+    const citations = [
+      ...result.headings.flatMap((heading) => heading.citations),
+      ...result.focuses.flatMap((focus) => [
+        ...focus.citations,
+        ...(focus.heading?.citations ?? []),
+        ...(focus.continuation ? [focus.continuation] : []),
+      ]),
+    ];
+    for (const citation of citations) {
+      const entry = prepared.window.find((item) => item.unit.id === citation.unitId);
+      if (!entry) continue;
+      const start = entry.text.indexOf(citation.quote);
+      if (start < 0 || start !== entry.text.lastIndexOf(citation.quote)) continue;
+      const prefix = entry.text.slice(0, start);
+      citation.codePointStart = entry.unit.source.codePointStart + [...prefix].length;
+      citation.codePointEnd = citation.codePointStart + [...citation.quote].length;
+      citation.utf8ByteStart = entry.unit.source.utf8ByteStart + Buffer.byteLength(prefix);
+      citation.utf8ByteEnd = citation.utf8ByteStart + Buffer.byteLength(citation.quote);
+    }
+  }
   for (const heading of result.headings) validateHeading(prepared, heading, true);
   const nodes = new Map(prepared.analysis.catalog?.nodes.map((node) => [node.id, node]) ?? []);
   for (const focus of result.focuses) {

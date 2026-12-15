@@ -231,7 +231,10 @@ export async function processMaterialAnalysisUnit(input: {
         : saved.receipt.value;
     const completion =
       saved.receipt.kind === 'HTTP' ? learningHttpCompletion(saved.receipt.value) : 'COMPLETE';
-    result = parseMaterialFocusChunk(prepared, response.content, { completion });
+    result = parseMaterialFocusChunk(prepared, response.content, {
+      completion,
+      locateQuotes: true,
+    });
   } catch {
     signal.throwIfAborted();
     await sottoTransaction(
