@@ -452,10 +452,14 @@ describe('generateClassSpeaking', () => {
       model: 'm',
       execution: { ...PARAMS.execution, sourceDocuments },
     });
-    await generateClassSpeaking(PARAMS);
+    const note = 'The pilot is limited to the development team.';
+    await generateClassSpeaking({ ...PARAMS, note });
     expect(mockGenerateResponse.mock.calls[0][2].sourceDocuments).toBe(sourceDocuments);
-    for (const request of mockTeachingResponse.mock.calls)
+    expect(mockTeachingResponse).toHaveBeenCalled();
+    for (const request of mockTeachingResponse.mock.calls) {
       expect(request[2]?.sourceDocuments).toBeUndefined();
+      expect(JSON.parse(request[1][0].content).lessonContext.learnerContext).toBe(note);
+    }
   });
   it('omits optional reference audio when the learner explicitly disables speech', async () => {
     setupHappyPath({ withTts: true });

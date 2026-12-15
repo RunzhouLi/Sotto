@@ -743,23 +743,25 @@ describe('composeWritingPrompts', () => {
     expect(mockWritingPromptCreateMany).not.toHaveBeenCalled();
   });
 
+  const rejectedCollocation = {
+    content: JSON.stringify({
+      items: [
+        {
+          index: 0,
+          acceptable: false,
+          issues: ['unnatural'],
+          feedback: ['The guidance requires an incorrect collocation.'],
+        },
+        { index: 1, acceptable: true, issues: [], feedback: [] },
+        { index: 2, acceptable: true, issues: [], feedback: [] },
+      ],
+    }),
+    model: 'm',
+  };
+
   it('propagates a second-review cancellation without another dispatch', async () => {
     mockTeachingResponse
-      .mockResolvedValueOnce({
-        content: JSON.stringify({
-          items: [
-            {
-              index: 0,
-              acceptable: false,
-              issues: ['unnatural'],
-              feedback: ['The guidance requires an incorrect collocation.'],
-            },
-            { index: 1, acceptable: true, issues: [], feedback: [] },
-            { index: 2, acceptable: true, issues: [], feedback: [] },
-          ],
-        }),
-        model: 'm',
-      })
+      .mockResolvedValueOnce(rejectedCollocation)
       .mockRejectedValueOnce(new Error('Preparation cancelled'));
 
     await expect(composeWritingPrompts(PARAMS)).rejects.toThrow('Preparation cancelled');
@@ -768,21 +770,7 @@ describe('composeWritingPrompts', () => {
   });
 
   it('propagates a replacement provider failure without another dispatch', async () => {
-    mockTeachingResponse.mockResolvedValue({
-      content: JSON.stringify({
-        items: [
-          {
-            index: 0,
-            acceptable: false,
-            issues: ['unnatural'],
-            feedback: ['The guidance requires an incorrect collocation.'],
-          },
-          { index: 1, acceptable: true, issues: [], feedback: [] },
-          { index: 2, acceptable: true, issues: [], feedback: [] },
-        ],
-      }),
-      model: 'm',
-    });
+    mockTeachingResponse.mockResolvedValue(rejectedCollocation);
     mockGenerateResponse
       .mockResolvedValueOnce({ content: SAMPLE, inputTokens: 10, outputTokens: 20, model: 'm' })
       .mockRejectedValueOnce(new Error('Provider unavailable'));
@@ -792,7 +780,11 @@ describe('composeWritingPrompts', () => {
     expect(mockTeachingResponse).toHaveBeenCalledTimes(1);
   });
   it('returns parsed tasks without persisting class rows', async () => {
-    const prompts = await composeWritingPrompts(PARAMS);
+    const note = 'Dinner is on Thursday.';
+    const prompts = await composeWritingPrompts({ ...PARAMS, note });
+    expect(
+      JSON.parse(mockTeachingResponse.mock.calls[0][1][0].content).lessonContext.learnerContext
+    ).toBe(note);
     expect(prompts).toEqual([
       {
         task: 'Reply to a friend inviting you to dinner.\n\nDinner invitation for Thursday. Accept. You can arrive at 19:00.',

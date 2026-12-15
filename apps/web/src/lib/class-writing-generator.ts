@@ -317,6 +317,7 @@ export async function composeWritingPrompts(
       lessonContext: {
         title: p.teaching?.title ?? p.objective,
         objective: p.objective,
+        ...(p.note ? { learnerContext: p.note } : {}),
         grammarPoints: [],
         targetVocab: p.targetVocab,
         ...(p.teaching ? { teaching: p.teaching } : {}),

@@ -329,6 +329,7 @@ export async function composeSpeakingPrompts(
       lessonContext: {
         title: p.objective,
         objective: p.objective,
+        ...(p.note ? { learnerContext: p.note } : {}),
         grammarPoints: [],
         targetVocab: p.targetVocab,
         teaching: p.teaching,

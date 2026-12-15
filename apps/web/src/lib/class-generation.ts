@@ -583,6 +583,7 @@ export async function generateSectionQuestions(p: SectionGenParams): Promise<Gen
           lessonContext: {
             title: p.objective,
             objective: p.objective,
+            ...(p.note ? { learnerContext: p.note } : {}),
             grammarPoints: p.grammarPoints,
             targetVocab: p.targetVocab,
             ...(p.teaching ? { teaching: p.teaching } : {}),

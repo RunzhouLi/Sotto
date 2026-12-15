@@ -159,6 +159,7 @@ describe('contextual vocabulary coverage', () => {
     mockGenerateResponse.mockResolvedValue(response([candidate]));
     const questions = await generateSectionQuestions({
       ...params,
+      note: context,
       targetVocab: [{ lemma: 'die Straße', gloss: 'the street' }],
     });
     expect(questions).toEqual([
@@ -176,6 +177,7 @@ describe('contextual vocabulary coverage', () => {
     ];
     for (const messages of requests) {
       const input = JSON.parse(messages[0].content);
+      expect(input.lessonContext.learnerContext).toBe(input.questions ? undefined : context);
       const item = input.questions?.[0] ?? input.items[0];
       expect(item.content?.question ?? item.question).toBe(questions[0].question);
       expect(item.completedOptions[0]).toBe(`${context}\nAuf dem Foto sieht man die Straße.`);
