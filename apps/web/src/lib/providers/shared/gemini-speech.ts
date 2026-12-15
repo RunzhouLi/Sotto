@@ -1,5 +1,10 @@
+import { createHmac } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { z } from 'zod';
 import type { ProviderTransport } from 'thesidedoor-core/providers/transport';
+import { checkRateLimit } from '../../redis';
+import { logger } from '../../logger';
+import { TtsParentStoppedError } from '../capacity/tts';
 import { detectAudioFormat } from '../../audio-format';
 import { convertInlineAudioTags } from '../../tts-expression-mapper';
 import type { VoiceMatchMetadata } from '../../voice-pool';
@@ -11,6 +16,9 @@ const offset = z
   .string()
   .regex(/^\d+(?:\.\d+)?s$/)
   .transform(parseFloat);
+const quotaResponse = z.object({
+  error: z.object({ details: z.array(z.object({ retryDelay: offset.optional() })) }),
+});
 const partSchema = z.object({
   text: z.string().optional(),
   audioTranscription: z
@@ -57,24 +65,49 @@ class GeminiSpeech {
   protected async generate(
     part: object,
     generationConfig: object,
-    options: SttTranscriptionOptions
+    options: SttTranscriptionOptions | SpeechParams
   ) {
     const timeout = AbortSignal.timeout(105_000);
-    const response = await this.transport.authenticatedFetch(
-      geminiEndpoint(this.model),
-      {
-        method: 'POST',
-        headers: { 'x-goog-api-key': this.apiKey, 'content-type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [part] }], generationConfig }),
-        signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
-      },
-      {
-        onDispatch: options.onDispatch ?? (() => {}),
-        onConsumed: ({ status }) => {
-          if (status < 500) options.onSettled?.();
-        },
+    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+    const request = async () => {
+      if ('voiceId' in options) {
+        const account = createHmac('sha256', this.apiKey.trim()).update(this.model).digest('hex');
+        // The fork's Gemini project allows ten requests per minute per model.
+        for (;;) {
+          signal.throwIfAborted();
+          const slot = await checkRateLimit(`gemini-tts:${account}`, 10, 60);
+          if (slot.allowed) break;
+          await setTimeout(Math.max(1, slot.resetAt - Date.now()), undefined, { signal });
+          if (await options.shouldStop?.()) throw new TtsParentStoppedError();
+        }
       }
-    );
+      return this.transport.authenticatedFetch(
+        geminiEndpoint(this.model),
+        {
+          method: 'POST',
+          headers: { 'x-goog-api-key': this.apiKey, 'content-type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [part] }], generationConfig }),
+          signal,
+        },
+        {
+          onDispatch: options.onDispatch ?? (() => {}),
+          onConsumed: ({ status }) => {
+            if (status < 500) options.onSettled?.();
+          },
+        }
+      );
+    };
+    let response = await request();
+    if ('voiceId' in options) {
+      // Hold the shared account lease during backoff so another segment cannot cut in.
+      for (let attempt = 0; response.status === 429 && attempt < 3; attempt++) {
+        const delayMs = await throttleDelay(response, attempt);
+        logger.warn('Gemini speech rate limited', { attempt: attempt + 1, delayMs });
+        await setTimeout(delayMs, undefined, { signal });
+        if (await options.shouldStop?.()) throw new TtsParentStoppedError();
+        response = await request();
+      }
+    }
     if (!response.ok) {
       await response.text();
       throw new Error(`Gemini speech request failed (${response.status})`);
@@ -85,8 +118,29 @@ class GeminiSpeech {
   }
 }
 
+async function throttleDelay(response: Response, attempt: number) {
+  const header = response.headers.get('retry-after')?.trim() ?? '';
+  const retryAfter = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  const body = await response.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  });
+  const details = quotaResponse.safeParse(body).data?.error.details ?? [];
+  const delayMs = Math.max(
+    8000 * 2 ** attempt,
+    Number.isFinite(retryAfter) ? retryAfter : 0,
+    ...details.map((detail) => Math.ceil((detail.retryDelay ?? 0) * 1000))
+  );
+  if (delayMs >= 105_000) throw new Error('Gemini speech retry exceeds request deadline (429)');
+  return delayMs;
+}
+
 export class GeminiTtsProvider extends GeminiSpeech implements TtsProvider {
   readonly providerId = 'google';
+
+  async getConcurrencyLimit() {
+    return 1;
+  }
 
   getModelId() {
     return this.model;

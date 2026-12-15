@@ -8,6 +8,8 @@
 - `apps/web/src/lib/codex-client.ts` 为原始 PDF 页面保留独立 HTTP 请求、实际版本头和完整图片。已接受的版本为 0.160.0 和 0.177.4。升级 CLI 时同步更新测试和镜像检查，并用扫描件实测。
 - `apps/web/src/lib/providers/shared/gemini-speech.ts` 直接调用 Google，注册名为 `google`。在设置的语音 BYOK 中保存一次 Google API 密钥，转写和朗读共享此凭据，文字生成可以继续使用 Codex。凭据通过 Sidedoor 校验、授权和计量。语音注册表、音色目录、请求校验和共享显示名称同时接入 Gemini。
 - 默认模型为 `gemini-transcribe-1` 和 `gemini-3.8-flash-tts`。可在 web 和 workers 的环境中设置 `GEMINI_STT_MODEL`、`GEMINI_TTS_MODEL`，重建容器后重新选择模型。替代模型需支持相同的音频转写时间戳或 WAV 输出协议。静音返回 STOP 且无内容时得到空转写。WebM 和 M4A 通过 FFmpeg 转成 FLAC。内置成本表没有 Gemini 价格，费用以 Google 账单为准。
+- 阅读题在局部修正前先核对文章和解析。仅保留同时通过盲审与教学审查的题目，整套修正后再次审查。遇到部分盲审拒绝时，第一轮会增加教学审查调用，生成仍限两轮。
+- Gemini 朗读共用原有的 Redis 凭据并发控制，每个凭据同时合成一段。按个人项目的限额，每个密钥和模型在 60 秒内最多请求 10 次。同一 Google 项目的不同密钥在本地分别计数，仍可能合计触发项目限额。收到 429 后持有并发名额，按 8、16、32 秒和服务端要求的较长时间退避，受单次合成 105 秒总时限约束。转写不参与朗读限流。
 - 上游自托管 workers 镜像没有健康检查。`apps/web/scripts/check-worker.cjs` 使用配置的 Redis 查询内容提取、音频生成和口语评分队列，三个队列都要有 worker。此检查反映队列注册状态，单实例部署还应实测作业执行。
 - `.github/workflows/fork-arm64.yml` 仅在本 fork 的 main 上运行。两个原生 ARM64 作业执行镜像冒烟测试，再推送以完整提交 SHA 标记的 GHCR 镜像，并短期保存同一次构建的压缩包。上游生产部署、OSS 发布、桌面发布、下载检查和 TUI 发布已在 fork 的 Actions 设置中停用。新建 fork 时需要重新停用这些流程。
 
