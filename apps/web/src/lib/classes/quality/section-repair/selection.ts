@@ -52,7 +52,7 @@ export function selectSectionQuestionRepair(options: {
     }
   } else if (hasGlobalBlindDefect) {
     return undefined;
-  } else if ((skill === 'GRAMMAR' && teachingApproved) || skill === 'READING') {
+  } else if (teachingApproved) {
     approvedIndices = new Set(blindApprovedIndices);
   }
 

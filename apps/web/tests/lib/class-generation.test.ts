@@ -643,6 +643,7 @@ describe('generateSectionQuestions', () => {
     const questions = await generateSectionQuestions(BASE);
     const retry = mockGenerateResponse.mock.calls[1][1][0].content as string;
     const prior = JSON.parse(retry.split('Rejected candidate JSON: ')[1].split('\n')[0]);
+    expect(mockTeachingResponse).toHaveBeenCalledTimes(2);
     expect(prior.passage).toBe(GENERATED_PASSAGE);
     expect(prior.questions).toEqual(
       initialQuestions.map((question, index) => ({ index, ...question }))

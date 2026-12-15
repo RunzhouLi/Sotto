@@ -590,6 +590,13 @@ describe('shared fragment content', () => {
 });
 
 describe('generation templates', () => {
+  it('requires an internally consistent passage and evidence for the entire reading task', () => {
+    const prompt = readFileSync(join(PROMPTS_DIR, 'class/section-quiz/skill-reading.md'), 'utf8');
+    expect(prompt).toContain("check the timeline against each actor's availability");
+    expect(prompt).toContain('evidence for the entire question, keyed option and explanation');
+    expect(prompt).toContain('a passage fact that contradicts it');
+  });
+
   it('teaches separable command forms before guided practice asks for them', () => {
     const prompt = readFileSync(join(PROMPTS_DIR, 'class/generate-class-teaching.md'), 'utf-8');
     expect(prompt).toContain('explain where its prefix goes in a different worked example first');

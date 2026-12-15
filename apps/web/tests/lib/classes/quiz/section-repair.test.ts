@@ -169,7 +169,7 @@ describe('targeted section question repair', () => {
     }
   });
 
-  it('requests only the rejected reading question and preserves the approved passage without re-emitting it', async () => {
+  it.each([false, true])('repairs both reviews (extra defect %s)', async (unsupported) => {
     const requestedIndices: Array<number[] | undefined> = [];
     const repairPrompts: string[] = [];
     let attempt = 0;
@@ -242,6 +242,11 @@ describe('targeted section question repair', () => {
                 sourceParts: Array<{ index: number; fieldPath: string[] }>;
               }) => {
                 const answerSupport = readingSupportFixture(item);
+                if (unsupported && attempt === 1 && item.index === 4) {
+                  answerSupport.explanation.status = 'unstated';
+                  answerSupport.explanation.reason =
+                    'Agreement does not imply a subsequent action.';
+                }
                 return name === 'class_teaching_critic'
                   ? { index: item.index, findings: [], answerSupport }
                   : { index: item.index, criticDecisions: [], newFindings: [], answerSupport };
@@ -266,17 +271,18 @@ describe('targeted section question repair', () => {
       seed: 'reading-repair-seed',
     });
 
-    expect(requestedIndices).toEqual([undefined, [3]]);
+    expect(requestedIndices).toEqual([undefined, unsupported ? [3, 4] : [3]]);
     expect(repairPrompts[0]).toContain('Keep the approved reading passage unchanged');
     expect(result).toHaveLength(5);
     expect(result.every((question) => question.passageText === PASSAGE)).toBe(true);
     expect(result[3].question).toContain('repaired');
-    for (const index of [0, 1, 2, 4]) {
+    expect(result[4].question).toContain(unsupported ? 'repaired' : 'initial');
+    for (const index of [0, 1, 2]) {
       expect(result[index].question).toContain('initial');
     }
   });
 
-  it('falls back to full reading regeneration when a teaching finding targets passageText', async () => {
+  it.each([false, true])('regenerates the passage (blind defect %s)', async (blindDefect) => {
     const requestedIndices: Array<number[] | undefined> = [];
     let attempt = 0;
 
@@ -321,7 +327,8 @@ describe('targeted section question repair', () => {
               issues: [],
               questions: input.questions.map((row: { index: number }) => ({
                 index: row.index,
-                acceptableOptionIndices: [0],
+                acceptableOptionIndices:
+                  blindDefect && attempt === 1 && row.index === 3 ? [0, 1] : [0],
                 issues: [],
               })),
             }),

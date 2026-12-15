@@ -2,6 +2,9 @@
 - With a source passage: use the provided source passage as the reading text and ask comprehension questions about it.
 - Reading passages should be concrete and memorable: a small scene, message, short article, diary entry, notice, or story tied to the objective and vocabulary.
 - Reading questions must test actual comprehension of the passage, not grammar form in disguise.
+- Before writing questions, check the timeline against each actor's availability and commitments. Make every proposal feasible at the point it is made, or explicitly explain why it fails. Prefer a coherent sequence of events over a web of competing schedules.
+- For each item, silently locate evidence for the entire question, keyed option and explanation. Keep the actor, action, time and degree of certainty aligned. Distinguish proposing, agreeing, recording and carrying out a plan. Do not assume a later action, a cause, or an available time slot from a statement that only excludes some times.
+- Test one clear contrast per question. For each distractor identify a passage fact that contradicts it. Replace indirect consequences of a true statement and partially true alternatives that could also answer the question. Use idiomatic, parallel options.
 - Every correct reading answer must have clear evidence in the passage. Write distractors that the passage rules out; do not require unstated facts or assumed intentions.
 - Check the assumptions in each reading question itself, as well as its answer. Keep natural paraphrases, but do not narrow a general statement into an unstated detail, such as treating a journey as proof of vehicle travel.
 - For causal reading questions, distinguish the reason known when an action happens from information discovered afterward. Finding an object later does not establish why someone went back earlier. Ask what, where, or when unless the passage supports the proposed cause or motive through stated facts or reasonable inference.

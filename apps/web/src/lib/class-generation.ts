@@ -557,12 +557,17 @@ export async function generateSectionQuestions(p: SectionGenParams): Promise<Gen
         )
           blindApprovedQuestionIndices.add(row.index);
     }
-    if (p.skill === 'READING' && assessment.feedback && issues.length)
-      teachingFailure = combineTeachingFailures(
-        teachingFailure,
-        captureBlindSectionFailure(questions, assessment.feedback, 'explanations')
-      );
-    if ((issues.length === 0 || sectionSkill === 'GRAMMAR') && !duplicateChoices) {
+    // A blind pass alone cannot establish that the retained explanations are supported.
+    const reviewBeforeRepair =
+      skill === 'reading' &&
+      issues.length > 0 &&
+      generationAttempt < MAX_GENERATION_ATTEMPTS &&
+      blindApprovedQuestionIndices.size > 0 &&
+      !hasGlobalBlindDefect;
+    if (
+      (issues.length === 0 || sectionSkill === 'GRAMMAR' || reviewBeforeRepair) &&
+      !duplicateChoices
+    ) {
       try {
         stage = 'teaching_review';
         await reviewTeachingContent({
@@ -598,6 +603,11 @@ export async function generateSectionQuestions(p: SectionGenParams): Promise<Gen
         throw error;
       }
     }
+    if (p.skill === 'READING' && assessment.feedback && issues.length)
+      teachingFailure = combineTeachingFailures(
+        teachingFailure,
+        captureBlindSectionFailure(questions, assessment.feedback, 'explanations')
+      );
     return issues;
   };
   let lastError = 'invalid class-section output';
