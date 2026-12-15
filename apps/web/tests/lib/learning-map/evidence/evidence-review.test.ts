@@ -78,6 +78,39 @@ describe('independent criterion attribution', () => {
         tasks: [assessed.task],
       })
     ).toEqual([null]);
+    const request = boundary.respond.mock.calls[1]!;
+    expect(request[0]).toContain(
+      'When objectiveId is null, set elicitationQuote to the empty string'
+    );
+    expect(request[2].jsonSchema.schema.properties.items.items.anyOf).toEqual([
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          objectiveId: { type: 'null' },
+          elicitationQuote: expect.objectContaining({ const: '' }),
+        }),
+      }),
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          elicitationQuote: expect.objectContaining({ minLength: 1 }),
+        }),
+      }),
+    ]);
+  });
+  it('rejects a quote attached to a null objective even when the quote is genuine', async () => {
+    const assessed = assessmentFixture();
+    reviewer((value) => ({
+      ...value,
+      items: value.items.map((item) => ({ ...item, objectiveId: null })),
+    }));
+    await expect(
+      reviewObjectiveTasks({
+        userId: 'user-1',
+        execution,
+        scope: assessed.scope,
+        skill: 'GRAMMAR',
+        tasks: [assessed.task],
+      })
+    ).rejects.toThrow();
   });
   it.each(['unknown criterion', 'lost inventory', 'forged quote', 'wrong digest'])(
     'rejects %s without attributing credit',

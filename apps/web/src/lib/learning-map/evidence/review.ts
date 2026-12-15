@@ -16,19 +16,25 @@ import {
   type ObjectiveTask,
 } from './protocol';
 
+const reviewItem = z
+  .object({
+    index: z.number().int().nonnegative(),
+    rationale: z.string().min(12).max(4000),
+  })
+  .strict();
+
 const reviewOutput = z
   .object({
     inputSha256: z.string().regex(/^[a-f0-9]{64}$/),
     items: z
       .array(
-        z
-          .object({
-            index: z.number().int().nonnegative(),
-            objectiveId: z.string().nullable(),
-            elicitationQuote: z.string().max(4000),
-            rationale: z.string().min(12).max(4000),
-          })
-          .strict()
+        z.union([
+          reviewItem.extend({ objectiveId: z.null(), elicitationQuote: z.literal('') }),
+          reviewItem.extend({
+            objectiveId: z.string().min(1),
+            elicitationQuote: z.string().min(1).max(4000),
+          }),
+        ])
       )
       .max(20),
   })
@@ -67,7 +73,8 @@ export async function reviewObjectiveTasks(input: {
       'Assign at most one objective to each task. Use null when no supplied criterion is directly elicited. Mention, topic overlap, teaching content and inferred learner ability are insufficient.',
       'For keyed questions, solving the item must require the named criterion and distinguish supported correct and incorrect responses. Reading/listening requires interpreting the supplied exchange and its constraints, never lexical mention alone.',
       'For original writing or communicative speaking, the task must require an independent response under the criterion, rather than copying or reading a supplied answer. A read-aloud phrase never assesses communicative speaking.',
-      'Cite an exact nonempty substring of the actual question/task as elicitationQuote for assigned objectives. Give a specific rationale explaining the discrimination or required communicative action.',
+      'When objectiveId is null, set elicitationQuote to the empty string "" and explain the mismatch in rationale.',
+      'For assigned objectives, copy a nonempty substring of the question or task field verbatim into elicitationQuote. Never quote the passage, options or explanation. Give a specific rationale explaining the discrimination or required communicative action.',
       'Return exactly one row for every task index, echo inputSha256, and return only the requested JSON.',
     ].join('\n'),
     [{ role: 'user', content: JSON.stringify({ inputSha256, ...payload }) }],
@@ -102,11 +109,7 @@ export async function reviewObjectiveTasks(input: {
   });
   return tasks.map((task, index) => {
     const item = verdict.items.find((row) => row.index === index)!;
-    if (item.objectiveId === null) {
-      if (item.elicitationQuote !== '')
-        throw new Error('An unassessed task cannot claim criterion evidence.');
-      return null;
-    }
+    if (item.objectiveId === null) return null;
     const criterion = criteria.find((candidate) => candidate.objectiveId === item.objectiveId);
     if (!criterion) throw new Error('Assessment reviewer selected an untrusted criterion.');
     const review = {
