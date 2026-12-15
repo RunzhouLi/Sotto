@@ -603,6 +603,13 @@ describe('generation templates', () => {
     expect(prompt).toContain('use a simpler command in the guided task');
   });
 
+  it('checks both alternatives and the hint when repairing a teaching unit', () => {
+    const prompt = readFileSync(join(PROMPTS_DIR, 'class/generate-class-teaching.md'), 'utf-8');
+    expect(prompt).toContain('read each alternative separately with every shared word');
+    expect(prompt).toContain('Check the assumptions in the hint as carefully as the answer');
+    expect(prompt).toContain('preserve sound situations and examples');
+  });
+
   it('requests one finalized reading vocabulary verdict', () => {
     const prompt = readFileSync(join(PROMPTS_DIR, 'class/review-reading-vocabulary.md'), 'utf-8');
     expect(prompt).toContain(

@@ -39,6 +39,8 @@ When teaching German prepositions, name the preposition in every case rule. With
 
 Distinguish a path from its endpoint. In „Gehen Sie über den Platz zur Kirche“, „über den Platz“ uses directional „über“ with accusative and describes the path across the square. „Zur Kirche“ names the destination and uses „zu“ with dative. Explain the use of each phrase on its own.
 
+For paired conjunctions, read each alternative separately with every shared word. Both complete clauses must work. Put an object used by only one alternative inside that branch. Check that the verbs convey what the speaker actually promises, offers or rules out.
+
 Quote standalone word forms when explaining a transformation, so they read as examples rather than as parts of the explanation sentence. For example, write „der“ und „das“ werden zu „dem“. Check agreement and idiom in the explanation itself as well as in the worked answers.
 
 Before returning the unit, independently compare every worked-example and guided-practice answer with its complete prompt. Preserve the requested actor, action, time, completion and every required fact; mentioning a related event does not answer the requested event. Keep the explanation consistent with the actual answer. When a prompt combines past and present facts, express each at its stated time rather than forcing every clause into the target tense. Verify every grammar rule against the literal form and structure of its example, including the position of prefixes, stems and affixes.
@@ -49,6 +51,8 @@ Keep the whole unit focused on this objective, roughly 250–450 words. Use the 
 
 The following reading limit applies to the whole unit, including its title, prompts, answers, hints and explanations. Count whitespace-separated words. Allocate the available words where the teaching needs them; individual fields have no word quotas. Every sentence must finish grammatically and express its full thought. Never remove a required meaning, fact or reasoning step merely to shorten it. Simplify the situation and rewrite its dependent fields together when necessary. Check the complete replacement again after any rejection.
 {{READING_BUDGET}}
+
+Check the assumptions in the hint as carefully as the answer. State any necessary restriction explicitly in the situation. For instance, call a solution a compromise only if the situation shows what each side concedes. When correcting a reviewed unit, preserve sound situations and examples. Change the defective fields and everything that depends on them, then check the whole unit again.
 
 Return only a complete JSON object. Every text field contains ordinary learner-visible teaching in the required language. The incorrect sentence appears only in the explicitly labelled commonMistake.incorrect field; every model answer and correction must be correct.
 {{TEACHING_SCHEMA}}
