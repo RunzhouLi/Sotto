@@ -4,7 +4,7 @@ import { authenticateRequest } from '@/lib/api-keys';
 import { errorResponse } from '@/lib/api-response';
 import { prismaUnfiltered } from '@/lib/prisma';
 import { qwenConfigured } from '@/lib/providers/tts/qwen/config';
-import { qwenSpeaker } from '@/lib/providers/tts/qwen/voices';
+import { qwenSpeaker, qwenPresetId } from '@/lib/providers/tts/qwen/voices';
 import { localSpeechSettingsSchema } from '@/lib/validations';
 import { getSiteConfig, setSiteConfig } from '@/lib/site-config';
 import { invalidateServerInfra } from '@/lib/server-config';
@@ -209,10 +209,11 @@ export async function PATCH(request: NextRequest) {
       }
       if (selection.mode === 'qwen') {
         const userId = identity.userId;
+        const voiceId = qwenPresetId(selection.voice, selection.speed);
         await database.userVoicePreference.upsert({
           where: { userId_speaker: { userId, speaker: qwenSpeaker } },
-          create: { userId, speaker: qwenSpeaker, voiceId: selection.voice },
-          update: { voiceId: selection.voice },
+          create: { userId, speaker: qwenSpeaker, voiceId },
+          update: { voiceId },
         });
       }
       return database.user.update({

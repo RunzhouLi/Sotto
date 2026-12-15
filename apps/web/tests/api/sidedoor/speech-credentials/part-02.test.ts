@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { ttsTone } from '../../../helpers/runtime/tts-tone';
 import type { PrismaClient } from '@/generated/prisma/client';
 import { resetCartesiaUsageCacheForTests } from '@/lib/agent-usage/providers/cartesia';
 import { resetClaudeUsageCacheForTests } from '@/lib/agent-usage/providers/claude-code';
@@ -165,7 +166,7 @@ suite('speech tooling uses complete canonical credentials', () => {
       sent.push(outgoing);
       if (outgoing.method === 'POST')
         return Response.json({ output: { finish_reason: 'stop', audio: { url: destination } } });
-      return new Response('RIFF0000WAVEdata');
+      return new Response(ttsTone());
     });
     expect((await preview.POST(request('preview', body))).status).toBe(400);
     expect(sent).toHaveLength(1);
@@ -173,6 +174,7 @@ suite('speech tooling uses complete canonical credentials', () => {
     const response = await preview.POST(request('preview', body));
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('audio/wav');
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(ttsTone().length);
     expect(sent.at(-1)?.headers.has('authorization')).toBe(false);
   });
 

@@ -1,4 +1,4 @@
-import { qwenConfigured, qwenConnection, qwenProfileVoice } from './tts/qwen/config';
+import { qwenConfigured, qwenConnection, qwenProfile } from './tts/qwen/config';
 import { type VoiceMatchMetadata } from '../voice-pool';
 import type { TtsProviderId } from './tts-registry';
 import { assertTtsModelAvailable, getProviderMeta, isValidProviderId } from './tts-registry';
@@ -87,6 +87,7 @@ export interface TtsProvider {
   /** Return the continuity ID from the last generateSpeech() call, if the provider supports it. */
   getLastContinuityId?(): string | null;
   readonly providerId: TtsProviderId;
+  readonly renderSpeed?: number;
 }
 
 export function settleSynchronousProviderResponse(onSettled?: () => void) {
@@ -298,7 +299,15 @@ export async function createTtsProviderAsync(
   ttsCacheIdentities.set(
     decorated,
     createHash('sha256')
-      .update(JSON.stringify([providerId, endpoint, resource, provider.getModelId()]))
+      .update(
+        JSON.stringify([
+          providerId,
+          endpoint,
+          resource,
+          provider.getModelId(),
+          ...(provider.renderSpeed ? [provider.renderSpeed] : []),
+        ])
+      )
       .digest('hex')
   );
   return decorated;
@@ -338,7 +347,7 @@ async function createTtsProviderBare(
         connection,
         transport,
         media,
-        await qwenProfileVoice(prismaUnfiltered, execution.userId)
+        await qwenProfile(prismaUnfiltered, execution.userId)
       );
     }
     case 'google': {

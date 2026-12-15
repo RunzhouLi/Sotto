@@ -2,11 +2,25 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { qwenVoices, qwenVoice } from '@/lib/providers/tts/qwen/voices';
+import {
+  qwenVoices,
+  qwenVoice,
+  qwenSpeeds,
+  type qwenPreset,
+} from '@/lib/providers/tts/qwen/voices';
 import { Button } from '@/components/ui/Button';
 import { LocalSpeechPicker } from './local-speech/LocalSpeechPicker';
 import { resumeEndpoint } from '@/app/welcome/session/resume-security';
 import styles from './LocalSpeechSettings.module.css';
+
+const speedLabels: Record<(typeof qwenSpeeds)[number], string> = {
+  0.75: 'A1',
+  0.8: 'A2',
+  0.85: 'B1 · Default',
+  0.9: 'B2',
+  0.95: 'C1',
+  1: 'C2 · Original',
+};
 
 export interface LocalSpeechSettingsProps {
   initialEndpoint: string;
@@ -14,7 +28,7 @@ export interface LocalSpeechSettingsProps {
   initialVoices: string[];
   initialMode: 'local' | 'configured' | 'disabled' | 'google' | 'qwen';
   qwenAvailable: boolean;
-  initialQwenVoice: string;
+  initialQwenPreset: ReturnType<typeof qwenPreset>;
   configuredProviderLabel: string | null;
   configuredModelLabel: string | null;
   selectedProviderLabel: string | null;
@@ -28,7 +42,7 @@ export function LocalSpeechSettings({
   initialVoices,
   initialMode,
   qwenAvailable,
-  initialQwenVoice,
+  initialQwenPreset,
   configuredProviderLabel,
   configuredModelLabel,
   selectedProviderLabel,
@@ -42,7 +56,8 @@ export function LocalSpeechSettings({
   const [engine, setEngine] = useState<'qwen' | 'google'>(
     initialMode === 'qwen' ? 'qwen' : 'google'
   );
-  const [voice, setVoice] = useState(qwenVoice(initialQwenVoice));
+  const [voice, setVoice] = useState(initialQwenPreset.voice);
+  const [speed, setSpeed] = useState(initialQwenPreset.speed);
   const [selectedMode, setSelectedMode] = useState(initialMode);
   const [usesConfiguredProvider, setUsesConfiguredProvider] = useState(
     initialUsesConfiguredProvider &&
@@ -143,7 +158,7 @@ export function LocalSpeechSettings({
                 voices: voiceIds,
               }
             : mode === 'qwen'
-              ? { mode, voice }
+              ? { mode, voice, speed }
               : { mode }
         ),
       });
@@ -153,7 +168,7 @@ export function LocalSpeechSettings({
       setUsesConfiguredProvider(mode === 'configured');
       setMessage(
         mode === 'qwen'
-          ? `Qwen selected with ${voice}.`
+          ? `Qwen selected with ${voice} at ${speed}×.`
           : mode === 'google'
             ? 'Gemini selected for your profile.'
             : mode === 'local'
@@ -227,6 +242,25 @@ export function LocalSpeechSettings({
                 <option key={id}>{id}</option>
               ))}
             </select>
+            <label htmlFor="qwen-speed">Qwen speech speed</label>
+            <select
+              id="qwen-speed"
+              value={speed}
+              disabled={busy || !qwenAvailable}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                setSpeed(qwenSpeeds.find((rate) => rate === value) ?? speed);
+              }}
+            >
+              {qwenSpeeds.map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate.toFixed(2)}× · {speedLabels[rate]}
+                </option>
+              ))}
+            </select>
+            <p className={styles.description}>
+              Applies to new Qwen audio. Player speed is separate.
+            </p>
           </>
         )}
         <Button
@@ -234,7 +268,9 @@ export function LocalSpeechSettings({
           disabled={
             busy ||
             (engine === 'qwen' && !qwenAvailable) ||
-            (engine === selectedMode && (engine === 'google' || voice === initialQwenVoice))
+            (engine === selectedMode &&
+              (engine === 'google' ||
+                (voice === initialQwenPreset.voice && speed === initialQwenPreset.speed)))
           }
         >
           Save reading engine

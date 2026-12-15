@@ -53,6 +53,40 @@ async function withTtsDirectory<Result>(
   }
 }
 
+/** Change tempo without resampling the voice or changing its pitch. */
+export async function adjustWavTempo(
+  audio: Buffer,
+  speed: number,
+  execution: TtsMediaExecution = {}
+) {
+  execution.signal?.throwIfAborted();
+  if (speed === 1) return audio;
+  return withTtsDirectory(execution, async (directory) => {
+    const input = join(directory, 'input.wav');
+    const output = join(directory, 'output.wav');
+    await writeFile(input, audio, { signal: execution.signal, flag: 'wx' });
+    await executeMediaProcess(
+      'ffmpeg',
+      [
+        '-v',
+        'error',
+        '-nostdin',
+        '-f',
+        'wav',
+        '-i',
+        input,
+        '-af',
+        `atempo=${speed}`,
+        '-c:a',
+        'pcm_s16le',
+        output,
+      ],
+      { signal: execution.signal }
+    );
+    return readFile(output, { signal: execution.signal });
+  });
+}
+
 export async function measureTtsAudio(
   audio: Buffer,
   options: TtsMediaExecution = {}

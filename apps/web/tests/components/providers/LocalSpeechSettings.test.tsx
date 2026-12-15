@@ -11,7 +11,7 @@ afterEach(() => {
 });
 const props = {
   qwenAvailable: false,
-  initialQwenVoice: 'Lenn',
+  initialQwenPreset: { voice: 'Lenn', speed: 0.85 } as const,
   initialEndpoint: 'http://local-tts:8090',
   initialModel: 'piper',
   initialVoices: ['de_DE-thorsten-high', 'de_DE-eva_k-x_low'],
@@ -47,10 +47,23 @@ describe('explicit local speech settings', () => {
     });
     render(<LocalSpeechSettings {...props} qwenAvailable initialMode="google" />);
     await userEvent.selectOptions(await screen.findByLabelText('Reading engine'), 'qwen');
+    expect(screen.getByLabelText('Qwen speech speed')).toHaveValue('0.85');
+    await userEvent.selectOptions(screen.getByLabelText('Qwen speech speed'), '0.8');
     await userEvent.selectOptions(screen.getByLabelText('Qwen voice'), 'Serena');
     await userEvent.click(screen.getByRole('button', { name: 'Save reading engine' }));
-    await screen.findByText('Qwen selected with Serena.');
-    expect(posted).toEqual([{ mode: 'qwen', voice: 'Serena' }]);
+    await screen.findByText('Qwen selected with Serena at 0.8×.');
+    expect(posted).toEqual([{ mode: 'qwen', voice: 'Serena', speed: 0.8 }]);
+  });
+
+  it('allows changing only the speed on an existing Qwen profile', async () => {
+    vi.stubGlobal('fetch', async () => creditStatus());
+    render(<LocalSpeechSettings {...props} qwenAvailable initialMode="qwen" />);
+    const save = await screen.findByRole('button', { name: 'Save reading engine' });
+    expect(save).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Qwen speech speed'), '1');
+    expect(save).toBeEnabled();
+    await userEvent.selectOptions(screen.getByLabelText('Qwen speech speed'), '0.85');
+    expect(save).toBeDisabled();
   });
 
   it('explains that a profile selection takes priority over shared admin defaults', async () => {

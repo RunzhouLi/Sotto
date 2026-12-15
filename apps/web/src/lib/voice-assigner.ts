@@ -2,7 +2,7 @@
  * Deterministic multi-voice assignment for episodes.
  */
 
-import { qwenProfileVoice } from './providers/tts/qwen/config';
+import { qwenProfile } from './providers/tts/qwen/config';
 import { prisma, prismaUnfiltered } from './prisma';
 import { selectVoiceSet, resolveVoiceId, type VoiceMatchMetadata } from './voice-pool';
 import {
@@ -162,7 +162,7 @@ async function selectDeterministicVoiceIds(
         where: { id: episodeId },
         select: { userId: true },
       });
-      const primary = await qwenProfileVoice(prismaUnfiltered, episode.userId);
+      const primary = (await qwenProfile(prismaUnfiltered, episode.userId)).voice;
       const pool = QWEN_VOICE_POOL.filter((voice) => voice.id !== primary);
       return [
         primary,

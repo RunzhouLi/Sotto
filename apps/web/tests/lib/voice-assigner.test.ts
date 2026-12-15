@@ -13,7 +13,7 @@ vi.mock('@/lib/server-config', () => ({
 
 vi.mock('@/lib/prisma', () => {
   const _mockPrisma = {
-    userVoicePreference: { findUnique: async () => ({ voiceId: 'Serena' }) },
+    userVoicePreference: { findUnique: async () => ({ voiceId: 'Serena@0.8' }) },
     episode: { findUniqueOrThrow: (...args: unknown[]) => mockEpisodeFindUniqueOrThrow(...args) },
     episodeVoice: {
       findMany: (...args: unknown[]) => mockEpisodeVoiceFindMany(...args),

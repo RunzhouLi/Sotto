@@ -159,6 +159,13 @@ suite('atomic explicit local speech settings with canonical PostgreSQL authority
         tx.userVoicePreference.findFirst({ where: { userId: 'alice' } })
       )
     ).toMatchObject({ voiceId: 'Serena' });
+    expect((await patch(await request({ ...selection, speed: 0 }))).status).toBe(400);
+    expect((await patch(await request({ ...selection, speed: 0.9 }))).status).toBe(200);
+    expect(
+      await fixture.transaction((tx) =>
+        tx.userVoicePreference.findFirst({ where: { userId: 'alice', speaker: 'qwen:HOST' } })
+      )
+    ).toMatchObject({ voiceId: 'Serena@0.9' });
     expect((await patch(await request({ mode: 'google' }))).status).toBe(200);
     const after = await state();
     expect(after.profile.preferredTtsProvider).toBe('google');

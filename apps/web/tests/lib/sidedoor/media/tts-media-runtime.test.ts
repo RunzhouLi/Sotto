@@ -5,7 +5,8 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { concatenateTtsAudio, measureTtsAudio } from '@/lib/audio/tts-media';
+import { ttsTone } from '../../../helpers/runtime/tts-tone';
+import { adjustWavTempo, concatenateTtsAudio, measureTtsAudio } from '@/lib/audio/tts-media';
 
 vi.mock('@/lib/prisma', () => ({ prismaUnfiltered: {} }));
 
@@ -41,6 +42,22 @@ describe('TTS media resource ownership', () => {
     const duration = await measureTtsAudio(joined, { directory });
     expect(duration).toBeGreaterThan(0.6);
     expect(duration).toBeLessThan(0.9);
+    expect(await readdir(directory)).toEqual([]);
+  });
+
+  it('slows teaching audio without shifting pitch and bypasses original speed', async () => {
+    const input = ttsTone();
+    expect(await adjustWavTempo(input, 1, { directory })).toBe(input);
+    const output = await adjustWavTempo(input, 0.85, { directory });
+    expect(output.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(output.readUInt32LE(24)).toBe(24000);
+    const seconds = await measureTtsAudio(output, { directory });
+    expect(Math.abs(seconds - 1 / 0.85)).toBeLessThan(0.03);
+    let crossings = 0;
+    for (let i = output.indexOf('data') + 10; i < output.length; i += 2)
+      if (output.readInt16LE(i - 2) <= 0 && output.readInt16LE(i) > 0) crossings++;
+    expect(Math.abs(crossings / seconds - 440)).toBeLessThan(3);
+    await expect(adjustWavTempo(Buffer.from('bad'), 0.85, { directory })).rejects.toThrow();
     expect(await readdir(directory)).toEqual([]);
   });
 

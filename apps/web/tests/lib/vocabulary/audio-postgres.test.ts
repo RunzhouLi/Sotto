@@ -10,6 +10,7 @@ import { createQueue, createWorker, withDispatchQueue } from '@/lib/queue';
 import { closeRedis } from '@/lib/redis';
 import { requestVocabularyAudio } from '@/lib/vocabulary/audio';
 import { readVocabularyAudio } from '@/lib/vocabulary/audio/read';
+import { ttsTone } from '../../helpers/runtime/tts-tone';
 import { startVocabularyStudy } from '@/lib/vocabulary/study-admission';
 import { actOnVocabularyStudy } from '@/lib/vocabulary/study-actions';
 import { processVocabularyAudio } from '@/workers/vocabulary/audio.worker';
@@ -294,7 +295,7 @@ suite('persistent local dictionary pronunciation', () => {
         url.protocol === 'https:' &&
         !request.headers.has('authorization')
       )
-        return new Response(audio);
+        return new Response(ttsTone());
       throw new Error('Unexpected request');
     });
     await requestVocabularyAudio(subject(), execution());
@@ -305,7 +306,13 @@ suite('persistent local dictionary pronunciation', () => {
     });
     await requestVocabularyAudio(subject(), execution());
     await waitForAsset();
-    expect(voices).toEqual(['Lenn', 'Serena']);
+    await instance.database.userVoicePreference.update({
+      where: { userId_speaker: { userId, speaker: 'qwen:HOST' } },
+      data: { voiceId: 'Serena@1' },
+    });
+    await requestVocabularyAudio(subject(), execution());
+    await waitForAsset();
+    expect(voices).toEqual(['Lenn', 'Serena', 'Serena']);
     vi.stubEnv('DASHSCOPE_API_KEY', undefined);
   });
 

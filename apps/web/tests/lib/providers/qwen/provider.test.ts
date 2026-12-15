@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QwenTtsProvider } from '@/lib/providers/tts/qwen/provider';
+import { ttsTone } from '../../../helpers/runtime/tts-tone';
+import { qwenPreset } from '@/lib/providers/tts/qwen/voices';
 import { qwenConnection } from '@/lib/providers/tts/qwen/config';
 import { createProviderTransport } from 'thesidedoor-core/providers/transport';
 
@@ -8,14 +10,14 @@ const quota = vi.hoisted(() => vi.fn(async () => ({ allowed: true, resetAt: 0 })
 const wait = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/redis', () => ({ checkRateLimit: quota }));
 vi.mock('node:timers/promises', () => ({ setTimeout: wait }));
-const audio = Buffer.from('RIFF0000WAVEdata');
+const audio = ttsTone();
 const host = 'dashscope-result-bj.oss-cn-beijing.aliyuncs.com';
 const success = () =>
   Response.json({
     output: { finish_reason: 'stop', audio: { url: `http://${host}/test.wav?signature=test` } },
   });
 
-function fixture() {
+function fixture(id?: string) {
   vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
   const connection = qwenConnection();
   const implementation = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => success());
@@ -25,7 +27,7 @@ function fixture() {
     implementation,
   });
   const downloadMedia = vi.fn(async () => audio);
-  const provider = new QwenTtsProvider(connection, transport, { downloadMedia }, 'Lenn');
+  const provider = new QwenTtsProvider(connection, transport, { downloadMedia }, qwenPreset(id));
   return { implementation, downloadMedia, provider };
 }
 
@@ -42,7 +44,8 @@ describe('Qwen speech', () => {
       text: '[laughs]Guten Morgen.',
       language: 'de-DE',
     });
-    expect(result).toEqual(audio);
+    expect(test.provider.renderSpeed).toBe(0.85);
+    expect(result.length / audio.length).toBeCloseTo(1 / 0.85, 1);
     const request = new Request(...test.implementation.mock.calls[0]);
     expect(request.url).toBe(
       'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
@@ -57,6 +60,13 @@ describe('Qwen speech', () => {
     });
     expect(test.provider.getVoiceId('HOST')).toBe('Lenn');
     expect(test.provider.getVoiceId('EXPERT')).not.toBe('Lenn');
+  });
+
+  it('keeps the original WAV for an explicit full-speed preset', async () => {
+    const test = fixture('Serena@1');
+    const voiceId = test.provider.getVoiceId('HOST');
+    expect(voiceId).toBe('Serena');
+    expect(await test.provider.generateSpeech({ voiceId, text: 'Hallo' })).toEqual(audio);
   });
 
   it('counts attempts only against Qwen and honors Retry-After with exponential backoff', async () => {

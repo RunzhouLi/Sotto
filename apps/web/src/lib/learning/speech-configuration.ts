@@ -1,4 +1,4 @@
-import { qwenConnection, qwenProfileVoice } from '../providers/tts/qwen/config';
+import { qwenConnection, qwenProfile } from '../providers/tts/qwen/config';
 import { createHash, createHmac } from 'node:crypto';
 import type { Prisma } from '@/generated/prisma/client';
 import type { SkillRequirements } from '@sotto/shared';
@@ -76,7 +76,7 @@ export async function learningSpeechFingerprint(
       fingerprints.tts = {
         provider,
         model: getProviderMeta(provider).defaultModel,
-        voice: await qwenProfileVoice(database, actor.userId),
+        ...(await qwenProfile(database, actor.userId)),
         credential: createHmac('sha256', connection.apiKey)
           .update(connection.endpoint)
           .digest('hex'),

@@ -23,7 +23,7 @@ vi.mock('@/lib/prisma', () => ({
         role: 'USER',
         preferredLanguage: state.preferredLanguage,
         preferredTtsProvider: state.provider,
-        voicePreferences: [{ voiceId: 'Serena' }],
+        voicePreferences: [{ voiceId: 'Serena@0.95' }],
         preferredTtsModel: state.model,
       }),
     },
@@ -90,6 +90,7 @@ describe('settings speech selection', () => {
     render(await SettingsPage());
     expect(screen.getByLabelText('Reading engine')).toHaveValue('qwen');
     expect(screen.getByLabelText('Qwen voice')).toHaveValue('Serena');
+    expect(screen.getByLabelText('Qwen speech speed')).toHaveValue('0.95');
     expect(screen.getByLabelText('Preferred speech-to-text model')).toBeEnabled();
     vi.unstubAllEnvs();
   });

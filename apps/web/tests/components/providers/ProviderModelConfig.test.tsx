@@ -58,7 +58,7 @@ const props = {
   testable: { aiProviders: [], ttsProviders: [], sttProviders: [] },
   speech: {
     qwenAvailable: false,
-    initialQwenVoice: 'Lenn',
+    initialQwenPreset: { voice: 'Lenn', speed: 0.85 } as const,
     initialEndpoint: 'http://local-tts:8000',
     initialModel: 'local',
     initialVoices: ['de-thorsten-medium', 'de-kerstin-low'],

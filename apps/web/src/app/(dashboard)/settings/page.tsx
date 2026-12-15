@@ -1,5 +1,5 @@
 import { qwenConfigured } from '@/lib/providers/tts/qwen/config';
-import { qwenSpeaker, qwenVoice } from '@/lib/providers/tts/qwen/voices';
+import { qwenSpeaker, qwenPreset } from '@/lib/providers/tts/qwen/voices';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ONBOARDING_TAG_SLUGS } from '@/lib/tag-icons';
@@ -107,7 +107,7 @@ export default async function SettingsPage() {
   ]);
   const hasQwen = qwenConfigured();
   if (hasQwen) accessibleTtsProviders.add('qwen');
-  const voice = qwenVoice(user.voicePreferences[0]?.voiceId);
+  const preset = qwenPreset(user.voicePreferences[0]?.voiceId);
   const accessibleAiProviders = new Set<string>([
     ...effectiveAiKeys.filter((k) => k.isValid).map((k) => k.provider),
   ]);
@@ -253,8 +253,8 @@ export default async function SettingsPage() {
       <LocalSpeechSettings
         canManageSharedSpeech={session?.isOwner === true}
         qwenAvailable={hasQwen}
-        initialQwenVoice={voice}
-        key={`${voice}:${speechMode}:${selectedTtsProvider}:${user.preferredTtsModel ?? ''}:${selectedLocalModel}:${infra.ttsBaseUrl ?? ''}`}
+        initialQwenPreset={preset}
+        key={`${preset.voice}:${preset.speed}:${speechMode}:${selectedTtsProvider}:${user.preferredTtsModel ?? ''}:${selectedLocalModel}:${infra.ttsBaseUrl ?? ''}`}
         initialEndpoint={infra.ttsBaseUrl ?? ''}
         initialModel={selectedLocalModel}
         initialVoices={(infra.ttsVoices ?? '')

@@ -1,5 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
-import { qwenSpeaker, qwenVoice } from './voices';
+import { qwenSpeaker, qwenPreset } from './voices';
 
 export function qwenConfigured() {
   return Boolean(process.env.DASHSCOPE_API_KEY?.trim());
@@ -18,10 +18,10 @@ export function qwenConnection() {
   };
 }
 
-export async function qwenProfileVoice(database: Prisma.TransactionClient, userId: string) {
+export async function qwenProfile(database: Prisma.TransactionClient, userId: string) {
   const preference = await database.userVoicePreference.findUnique({
     where: { userId_speaker: { userId, speaker: qwenSpeaker } },
     select: { voiceId: true },
   });
-  return qwenVoice(preference?.voiceId);
+  return qwenPreset(preference?.voiceId);
 }

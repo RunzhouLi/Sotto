@@ -9,7 +9,8 @@ import type { SpeechParams, TtsProvider } from '../../tts';
 import { getProviderMeta } from '../../tts-registry';
 import { QWEN_VOICE_POOL, selectVoiceSetFromPool } from '../../tts-voices';
 import type { qwenConnection } from './config';
-import type { qwenVoice } from './voices';
+import type { qwenPreset } from './voices';
+import { adjustWavTempo } from '@/lib/audio/tts-media';
 
 const languages: Record<string, string> = {
   de: 'German',
@@ -34,17 +35,21 @@ export class QwenTtsProvider implements TtsProvider {
     private readonly connection: ReturnType<typeof qwenConnection>,
     private readonly transport: ProviderTransport,
     private readonly media: MediaTransport,
-    private readonly voice: ReturnType<typeof qwenVoice>
+    private readonly preset: ReturnType<typeof qwenPreset>
   ) {}
+
+  get renderSpeed() {
+    return this.preset.speed;
+  }
 
   getModelId() {
     return getProviderMeta(this.providerId).defaultModel;
   }
 
   getVoiceId(speaker: string, episodeId = 'default') {
-    if (speaker === 'HOST' || speaker === 'GUEST') return this.voice;
+    if (speaker === 'HOST' || speaker === 'GUEST') return this.preset.voice;
     return selectVoiceSetFromPool(
-      QWEN_VOICE_POOL.filter((v) => v.id !== this.voice),
+      QWEN_VOICE_POOL.filter((v) => v.id !== this.preset.voice),
       episodeId,
       1
     )[0].id;
@@ -101,7 +106,7 @@ export class QwenTtsProvider implements TtsProvider {
         if (url.protocol === 'http:') url.protocol = 'https:';
         const audio = Buffer.from(await this.media.downloadMedia(url.href, { signal }));
         if (detectAudioFormat(audio).ext !== 'wav') throw new Error('Invalid Qwen WAV audio');
-        return audio;
+        return adjustWavTempo(audio, this.renderSpeed, { signal });
       }
       await response.text();
       if (response.status !== 429 || retries >= 3)

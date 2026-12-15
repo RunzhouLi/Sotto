@@ -6,7 +6,15 @@ import {
   updateEpisodeSchema,
   regenerateWithFeedbackSchema,
   voicePreviewSchema,
+  localSpeechSettingsSchema,
 } from '@/lib/validations';
+
+it('defaults legacy Qwen saves to teaching speed and restricts custom rates', () => {
+  const input = { mode: 'qwen', voice: 'Lenn' };
+  expect(localSpeechSettingsSchema.parse(input)).toEqual({ ...input, speed: 0.85 });
+  expect(localSpeechSettingsSchema.safeParse({ ...input, speed: 0.86 }).success).toBe(false);
+  expect(localSpeechSettingsSchema.safeParse({ mode: 'google', speed: 0.9 }).success).toBe(false);
+});
 
 it.each(['fish', 'google', 'qwen'])(
   'accepts %s voice previews and episode provider selection',
