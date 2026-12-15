@@ -634,6 +634,12 @@ describe('generation templates', () => {
       'utf-8'
     );
     expect(prompt).toContain(
+      'choose each required construction from its explanations or worked examples'
+    );
+    expect(prompt).toContain(
+      'On every draft and repair, check each required form against the lesson'
+    );
+    expect(prompt).toContain(
       'Never tell the learner to begin with an answer phrase or supply its inflected or contracted form in the task or hint.'
     );
     expect(prompt).toContain(
