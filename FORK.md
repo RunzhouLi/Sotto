@@ -7,6 +7,8 @@
 - `apps/web/Dockerfile` 和 `Dockerfile.workers-base` 固定 Codex CLI 0.177.4。0.160.0 无法列出 Astra。容器默认使用 `CODEX_MODEL=gpt-6.3-astra` 和 `CODEX_MODEL_REASONING_EFFORT=medium`，已保存的选择优先。订阅仍由 credential-sync 同步。
 - `apps/web/src/lib/codex-client.ts` 为原始 PDF 页面保留独立 HTTP 请求、实际版本头和完整图片。已接受的版本为 0.160.0 和 0.177.4。升级 CLI 时同步更新测试和镜像检查，并用扫描件实测。
 - `apps/web/src/lib/providers/shared/gemini-speech.ts` 直接调用 Google，注册名为 `google`。在设置的语音 BYOK 中保存一次 Google API 密钥，转写和朗读共享此凭据，文字生成可以继续使用 Codex。凭据通过 Sidedoor 校验、授权和计量。语音注册表、音色目录、请求校验和共享显示名称同时接入 Gemini。
+- 设置页的 Speech selection → Reading engine 可选 Gemini 或 Qwen，个人版仍默认 Gemini。Qwen 使用北京站 [Qwen3 TTS Flash](https://www.alibabacloud.com/help/en/model-studio/qwen-tts-api)，默认德语音色 Lenn，可选 8 种[多语音色](https://www.alibabacloud.com/help/en/model-studio/qwen-tts-voice-list)。主讲人使用个人音色，对话另配不同声音。新合成按个人选择路由，已生成音频和已固定的节目配置保留。转写继续使用原配置。
+- 仅在服务器 `.env` 设置北京站 `DASHSCOPE_API_KEY`，可选 `DASHSCOPE_WORKSPACE_ID`。重建 web 和 workers 后生效。缺少密钥时禁用 Qwen，不切换到其他服务。Qwen 每段最多 600 字符，使用独立 Redis 滑动窗口，[北京站上限](https://www.alibabacloud.com/help/en/model-studio/rate-limit)为每分钟 180 次，429 最多重试 3 次，遵循 Retry-After。按阿里云账单结算。回滚到不支持 Qwen 的版本前先在设置中将使用 Qwen 的用户切回 Gemini。
 - 默认模型为 `gemini-transcribe-1` 和 `gemini-3.8-flash-tts`。可在 web 和 workers 的环境中设置 `GEMINI_STT_MODEL`、`GEMINI_TTS_MODEL`，重建容器后重新选择模型。替代模型需支持相同的音频转写时间戳或 WAV 输出协议。静音返回 STOP 且无内容时得到空转写。WebM 和 M4A 通过 FFmpeg 转成 FLAC。内置成本表没有 Gemini 价格，费用以 Google 账单为准。
 - 阅读题在局部修正前先核对文章和解析。仅保留同时通过盲审与教学审查的题目，整套修正后再次审查。遇到部分盲审拒绝时，第一轮会增加教学审查调用，生成仍限两轮。
 - Gemini 朗读共用原有的 Redis 凭据并发控制，每个凭据同时合成一段。使用同一 Redis 的所有进程和密钥按模型共享滑动窗口，每 60 秒最多发出 8 次请求，给个人项目的 10 RPM 限额留出余量。收到 429 后持有并发名额，按 8、16、32 秒和服务端要求的较长时间退避，受单次合成 105 秒总时限约束。转写不参与朗读限流。

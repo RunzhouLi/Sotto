@@ -2,7 +2,8 @@
  * Deterministic multi-voice assignment for episodes.
  */
 
-import { prisma } from './prisma';
+import { qwenProfileVoice } from './providers/tts/qwen/config';
+import { prisma, prismaUnfiltered } from './prisma';
 import { selectVoiceSet, resolveVoiceId, type VoiceMatchMetadata } from './voice-pool';
 import {
   selectVoiceSetFromPool,
@@ -11,6 +12,7 @@ import {
   HUME_VOICE_POOL,
   FAL_VOICE_POOL,
   MINIMAX_VOICE_POOL,
+  QWEN_VOICE_POOL,
   GEMINI_VOICE_POOL,
   MISTRAL_VOICE_POOL,
   KOKORO_VOICE_POOL,
@@ -153,6 +155,19 @@ async function selectDeterministicVoiceIds(
     case 'minimax': {
       const voices = selectVoiceSetFromPool(MINIMAX_VOICE_POOL, episodeId, speakerCount, metadata);
       return voices.map((v) => v.id);
+    }
+
+    case 'qwen': {
+      const episode = await prisma.episode.findUniqueOrThrow({
+        where: { id: episodeId },
+        select: { userId: true },
+      });
+      const primary = await qwenProfileVoice(prismaUnfiltered, episode.userId);
+      const pool = QWEN_VOICE_POOL.filter((voice) => voice.id !== primary);
+      return [
+        primary,
+        ...selectVoiceSetFromPool(pool, episodeId, speakerCount - 1).map((voice) => voice.id),
+      ];
     }
 
     case 'google':

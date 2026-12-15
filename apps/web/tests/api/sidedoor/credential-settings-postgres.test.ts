@@ -55,6 +55,7 @@ suite('credential settings HTTP with canonical PostgreSQL storage', () => {
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('private, no-store');
       const displayed = credentialSettingsSnapshotSchema.parse(await response.json());
+      if (endpoint === 'byok') expect(displayed.heads).not.toHaveProperty('qwen');
       const draft = prepareCredentialSave(displayed, provider, {
         values: { apiKey: 'personal-provider-secret' },
       });

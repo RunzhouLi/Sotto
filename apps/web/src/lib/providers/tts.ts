@@ -1,3 +1,4 @@
+import { qwenConfigured, qwenConnection, qwenProfileVoice } from './tts/qwen/config';
 import { type VoiceMatchMetadata } from '../voice-pool';
 import type { TtsProviderId } from './tts-registry';
 import { assertTtsModelAvailable, getProviderMeta, isValidProviderId } from './tts-registry';
@@ -235,8 +236,9 @@ export async function createTtsProviderAsync(
     apiKey,
     extraData,
     model,
-    (endpoint) => {
+    (endpoint, serverKey) => {
       capturedEndpoint = endpoint;
+      if (serverKey) apiKey = serverKey;
     },
     draft
   );
@@ -308,7 +310,7 @@ async function createTtsProviderBare(
   apiKey?: string,
   extraData?: Record<string, string>,
   model?: string,
-  onEndpoint?: (endpoint: string) => void,
+  onEndpoint?: (endpoint: string, serverKey?: string) => void,
   localConnection?: LocalTtsConnection
 ): Promise<TtsProvider> {
   if (execution.credential && execution.credential.provider !== providerId)
@@ -319,6 +321,26 @@ async function createTtsProviderBare(
     extraData = captured.extraData;
   }
   switch (providerId) {
+    case 'qwen': {
+      if (execution.credential || apiKey !== undefined || extraData !== undefined)
+        throw new Error('Qwen uses only the server DashScope credential.');
+      const { QwenTtsProvider } = await import('./tts/qwen/provider');
+      assertTtsModelAvailable(providerId, model ?? getProviderMeta(providerId).defaultModel);
+      const connection = qwenConnection();
+      onEndpoint?.(connection.endpoint, connection.apiKey);
+      const transport = await createSottoProviderTransport(execution, [
+        { method: 'POST', url: connection.endpoint },
+      ]);
+      const media = await createTtsMediaTransport(execution, [
+        'dashscope-result-bj.oss-cn-beijing.aliyuncs.com',
+      ]);
+      return new QwenTtsProvider(
+        connection,
+        transport,
+        media,
+        await qwenProfileVoice(prismaUnfiltered, execution.userId)
+      );
+    }
     case 'google': {
       if (!apiKey?.trim()) throw new Error('No Google Gemini speech credential is saved');
       const { geminiEndpoint, GeminiTtsProvider } = await import('./shared/gemini-speech');
@@ -547,6 +569,17 @@ export async function resolveTtsProvider(context: {
   }
   const resolvedModel = resolveModelForLanguage(requestedProvider, requestedModel);
 
+  if (requestedProvider === 'qwen') {
+    const provider = await createTtsProviderAsync(
+      requestedProvider,
+      { ...context.execution, userId, credential: null },
+      undefined,
+      undefined,
+      resolvedModel
+    );
+    return { provider, source: 'credential', providerId: requestedProvider };
+  }
+
   const saved = await sottoTransaction(prismaUnfiltered, (database) =>
     captureSottoExecutionCredential(
       database,
@@ -679,6 +712,7 @@ export async function canResolveTts(userId: string): Promise<boolean> {
   });
   if (isSpeechDisabled(user)) return false;
   const selected = selectTtsProviderId(user?.preferredTtsProvider, getConfiguredTtsProviderId());
+  if (selected === 'qwen') return qwenConfigured();
   // Keyless local sidecars require an explicit selection and a saved endpoint.
   if ((selected === 'local' || selected === 'kokoro') && infra('ttsBaseUrl')) return true;
   return hasSharedByokKey(userId);

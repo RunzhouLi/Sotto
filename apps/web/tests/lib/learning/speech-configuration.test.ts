@@ -35,7 +35,9 @@ import {
 } from '@/lib/learning/speech-configuration';
 import { resolveSkillRequirementsInTransaction } from '@/lib/learning/skill-requirements';
 
+const preference = { voiceId: 'Lenn' };
 const database = {
+  userVoicePreference: { findUnique: async () => preference },
   user: { findUniqueOrThrow: async () => state.user, findUnique: async () => state.user },
 } as unknown as Prisma.TransactionClient;
 const authorize = async () =>
@@ -63,6 +65,23 @@ beforeEach(() => {
 });
 
 describe('captured speech configuration', () => {
+  it('binds the Qwen account and voice independently of the configured Google provider', async () => {
+    state.configuration.ttsProvider = 'google';
+    state.user.preferredTtsProvider = 'qwen';
+    vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
+    const captured = await requirements();
+    expect(captured.ttsProvider).toBe('qwen');
+    const initial = await learningSpeechFingerprint(database, authorize, captured);
+    preference.voiceId = 'Serena';
+    expect(await learningSpeechFingerprint(database, authorize, captured)).not.toBe(initial);
+    preference.voiceId = 'Lenn';
+    vi.stubEnv('DASHSCOPE_API_KEY', 'rotated');
+    expect(await learningSpeechFingerprint(database, authorize, captured)).not.toBe(initial);
+    vi.stubEnv('DASHSCOPE_API_KEY', '');
+    await expect(requirements()).rejects.toThrow('DASHSCOPE_API_KEY');
+    vi.unstubAllEnvs();
+  });
+
   it('invalidates prepared speech when the admin changes only its default model', async () => {
     state.configuration.ttsProvider = 'local';
     state.configuration.ttsBaseUrl = 'http://local-tts:8000';

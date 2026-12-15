@@ -349,6 +349,20 @@ describe('POST /api/v1/episodes', () => {
     expect(body).toMatchObject({ error: 'Unauthorized' });
   });
 
+  it('uses the learner’s Qwen selection instead of the server model for new episodes', async () => {
+    mockAuthenticateRequest.mockResolvedValue({ userId: 'user-1' });
+    mockUserFindUnique.mockResolvedValue({ preferredTtsProvider: 'qwen' });
+    mockPrisma.episode.create.mockResolvedValue({ ...mockEpisode, status: 'EXTRACTING' });
+    mockDiscoveryCreate.mockResolvedValue({ id: 'disc-1' });
+    await createEpisode(
+      createPostRequest('/api/v1/episodes', { title: 'German', topic: 'Berlin' })
+    );
+    expect(mockEpisodeCreate.mock.calls[0][0].data).toMatchObject({
+      ttsProvider: 'qwen',
+      ttsModel: 'qwen3-tts-flash',
+    });
+  });
+
   it('creates episode and queues extraction pipeline', async () => {
     mockAuthenticateRequest.mockResolvedValue({ userId: 'user-1' });
     mockCheckRateLimit.mockResolvedValue({ allowed: true, remaining: 59, resetAt: Date.now() });

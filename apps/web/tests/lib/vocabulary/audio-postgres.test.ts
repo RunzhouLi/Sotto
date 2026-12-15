@@ -268,6 +268,47 @@ suite('persistent local dictionary pronunciation', () => {
     ).toMatchObject({ reps: 0, introducedAt: null, mastery: 0 });
   });
 
+  it('routes pronunciation through Qwen and invalidates the cache after a voice change', async () => {
+    vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
+    const userId = identity.ownerId;
+    await instance.database.user.update({
+      where: { id: userId },
+      data: { preferredTtsProvider: 'qwen', preferredTtsModel: null },
+    });
+    const voices: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (url.hostname === 'dashscope.aliyuncs.com') {
+        const payload = await request.json();
+        voices.push(payload.input.voice);
+        return Response.json({
+          output: {
+            finish_reason: 'stop',
+            audio: { url: 'http://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/test.wav' },
+          },
+        });
+      }
+      if (
+        url.hostname === 'dashscope-result-bj.oss-cn-beijing.aliyuncs.com' &&
+        url.protocol === 'https:' &&
+        !request.headers.has('authorization')
+      )
+        return new Response(audio);
+      throw new Error('Unexpected request');
+    });
+    await requestVocabularyAudio(subject(), execution());
+    await waitForAsset();
+    await requestVocabularyAudio(subject(), execution());
+    await instance.database.userVoicePreference.create({
+      data: { userId, speaker: 'qwen:HOST', voiceId: 'Serena' },
+    });
+    await requestVocabularyAudio(subject(), execution());
+    await waitForAsset();
+    expect(voices).toEqual(['Lenn', 'Serena']);
+    vi.stubEnv('DASHSCOPE_API_KEY', undefined);
+  });
+
   it('creates a new asset when the actual local voice changes', async () => {
     await requestVocabularyAudio(subject(), execution());
     await waitForAsset();

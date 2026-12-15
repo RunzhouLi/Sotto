@@ -13,6 +13,7 @@ vi.mock('@/lib/server-config', () => ({
 
 vi.mock('@/lib/prisma', () => {
   const _mockPrisma = {
+    userVoicePreference: { findUnique: async () => ({ voiceId: 'Serena' }) },
     episode: { findUniqueOrThrow: (...args: unknown[]) => mockEpisodeFindUniqueOrThrow(...args) },
     episodeVoice: {
       findMany: (...args: unknown[]) => mockEpisodeVoiceFindMany(...args),
@@ -179,6 +180,14 @@ describe('assignVoicesForEpisode', () => {
         ]),
       })
     );
+  });
+
+  it('keeps the selected Qwen voice and gives the second speaker a distinct voice', async () => {
+    mockEpisodeFindUniqueOrThrow.mockResolvedValue({ userId: 'alice' });
+    await assignVoicesForEpisode('lesson', [{ name: 'HOST' }, { name: 'EXPERT' }], 'qwen');
+    const voices = mockEpisodeVoiceCreateMany.mock.calls[0][0].data;
+    expect(voices[0]).toMatchObject({ provider: 'qwen', voiceId: 'Serena' });
+    expect(voices[1].voiceId).not.toBe('Serena');
   });
 
   it('uses provider-specific deterministic voice pools', async () => {

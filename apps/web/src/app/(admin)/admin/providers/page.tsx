@@ -1,3 +1,5 @@
+import { qwenConfigured } from '@/lib/providers/tts/qwen/config';
+import { qwenSpeaker, qwenVoice } from '@/lib/providers/tts/qwen/voices';
 import { auth } from '@/lib/auth';
 import { getAutoModelConfig, resolveDisabledSystemAiProviders } from '@/lib/auto-model-config';
 import { listAiProviders, listByokProviders } from '@/lib/byok';
@@ -37,7 +39,12 @@ export default async function AdminProvidersPage() {
       getServerInfra(),
       prisma.user.findUniqueOrThrow({
         where: { id: userId },
-        select: { preferredTtsProvider: true, preferredTtsModel: true, preferredLanguage: true },
+        select: {
+          voicePreferences: { where: { speaker: qwenSpeaker }, select: { voiceId: true } },
+          preferredTtsProvider: true,
+          preferredTtsModel: true,
+          preferredLanguage: true,
+        },
       }),
       prisma.course.findFirst({
         where: { userId },
@@ -137,6 +144,8 @@ export default async function AdminProvidersPage() {
 
       <ProvidersTabs
         speech={{
+          qwenAvailable: qwenConfigured(),
+          initialQwenVoice: qwenVoice(user.voicePreferences[0]?.voiceId),
           initialEndpoint: infra.ttsBaseUrl ?? '',
           initialModel:
             selected === 'local'
@@ -149,8 +158,8 @@ export default async function AdminProvidersPage() {
             .filter(Boolean),
           initialMode: isSpeechDisabled(user)
             ? 'disabled'
-            : selected === 'local'
-              ? 'local'
+            : selected === 'local' || selected === 'qwen' || selected === 'google'
+              ? selected
               : 'configured',
           configuredProviderLabel: configured.displayName,
           configuredModelLabel:

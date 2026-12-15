@@ -42,6 +42,14 @@ suite('atomic explicit local speech settings with canonical PostgreSQL authority
     const courseTable = baseline.match(/CREATE TABLE "Course" \([\s\S]*?\n\);/);
     if (!courseTable) throw new Error('Missing baseline Course table');
     await fixture.transaction((tx) => tx.$executeRawUnsafe(courseTable[0]));
+    const voiceTable = baseline.match(/CREATE TABLE "UserVoicePreference" \([\s\S]*?\n\);/);
+    if (!voiceTable) throw new Error('Missing baseline UserVoicePreference table');
+    await fixture.transaction(async (tx) => {
+      await tx.$executeRawUnsafe(voiceTable[0]);
+      await tx.$executeRawUnsafe(
+        'CREATE UNIQUE INDEX "voice" ON "UserVoicePreference" ("userId", "speaker")'
+      );
+    });
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost');
     patch = (await import('@/app/api/v1/settings/local-speech/route')).PATCH;
     get = (await import('@/app/api/v1/settings/local-speech/route')).GET;
@@ -136,6 +144,28 @@ suite('atomic explicit local speech settings with canonical PostgreSQL authority
       }),
     }));
   }
+  it('saves the profile engine and voice without modifying the site or transcription', async () => {
+    const before = await state();
+    const selection = { mode: 'qwen', voice: 'Serena' };
+    vi.stubEnv('DASHSCOPE_API_KEY', ' ');
+    expect((await patch(await request(selection))).status).toBe(400);
+    vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
+    expect((await patch(await request({ ...selection, voice: 'Kore' }))).status).toBe(400);
+    expect((await state()).profile).toEqual(before.profile);
+    expect((await patch(await request(selection))).status).toBe(200);
+    expect((await state()).profile.preferredTtsProvider).toBe('qwen');
+    expect(
+      await fixture.transaction((tx) =>
+        tx.userVoicePreference.findFirst({ where: { userId: 'alice' } })
+      )
+    ).toMatchObject({ voiceId: 'Serena' });
+    expect((await patch(await request({ mode: 'google' }))).status).toBe(200);
+    const after = await state();
+    expect(after.profile.preferredTtsProvider).toBe('google');
+    expect(after.site).toEqual(before.site);
+    vi.stubEnv('DASHSCOPE_API_KEY', undefined);
+  });
+
   it('selects local speech atomically and preserves configured cloud and owner authority', async () => {
     const incoming = await request(local),
       before = await state();

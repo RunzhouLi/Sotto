@@ -23,6 +23,7 @@ export type TtsProviderId =
   | 'deepgram'
   | 'rime'
   | 'playht'
+  | 'qwen'
   | 'google'
   | 'local';
 
@@ -100,6 +101,7 @@ const {
   playhtPlay3Mini: LANG_PLAYHT,
 } = TTS_LANGUAGE_SUPPORT_SETS;
 
+const qwenModel = 'qwen3-tts-flash';
 const geminiModel = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-tts';
 const geminiAuth = providerCredentialForm('google', 'text');
 
@@ -579,6 +581,33 @@ const TTS_PROVIDERS: Record<TtsProviderId, TtsProviderMeta> = {
     },
   },
 
+  qwen: {
+    id: 'qwen',
+    displayName: 'Qwen',
+    getApiKeyUrl: 'https://bailian.console.aliyun.com/',
+    supportsSfx: false,
+    supportsStreaming: false,
+    maxSegmentChars: 600,
+    defaultModel: qwenModel,
+    models: [
+      {
+        id: qwenModel,
+        displayName: 'Qwen3 TTS Flash',
+        tier: 'standard',
+        supportedLanguages: LANG_QWEN3,
+      },
+    ],
+    supportsAudioTags: false,
+    docsUrl: null,
+    qualityTier: 'standard',
+    platformCostPerKChar: 0,
+    modelsWithoutTextContext: [qwenModel],
+    languageDetection: 'recommended',
+    languageParam: 'language_type',
+    voicesAreCrossLingual: true,
+    auth: { fields: [] },
+  },
+
   google: {
     id: 'google',
     displayName: 'Google Gemini',
@@ -702,7 +731,7 @@ interface TtsModelClientOption {
 }
 
 export interface TtsProviderClientMeta {
-  id: TtsProviderId;
+  id: Exclude<TtsProviderId, 'qwen'>;
   displayName: string;
   getApiKeyUrl: string;
   qualityTier: 'standard' | 'premium' | 'ultra';
@@ -723,10 +752,11 @@ export interface TtsProviderClientMeta {
 export function getAllTtsProviderClientMeta(): TtsProviderClientMeta[] {
   return (
     Object.values(TTS_PROVIDERS)
-      // Keyless, server-configured local backends have no API-key fields and are
-      // never surfaced in BYOK client metadata, mirroring how the AI registry
-      // excludes the keyless `local` and `claude-code` providers.
-      .filter((p) => p.id !== 'kokoro' && p.id !== 'local')
+      // Server-configured providers do not belong in the BYOK picker.
+      .filter(
+        (p): p is TtsProviderMeta & { id: TtsProviderClientMeta['id'] } =>
+          p.id !== 'qwen' && p.id !== 'kokoro' && p.id !== 'local'
+      )
       .map((p) => ({
         id: p.id,
         displayName: p.displayName,

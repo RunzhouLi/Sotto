@@ -1,3 +1,4 @@
+import { qwenVoices } from './providers/tts/qwen/voices';
 import { z } from 'zod';
 import {
   preparationReviewEffortSchema,
@@ -32,6 +33,7 @@ const explicitTtsProviderSchema = z.enum([
   'mistral',
   'kokoro',
   'google',
+  'qwen',
   'local',
 ]);
 
@@ -177,6 +179,7 @@ export const voicePreviewSchema = z.object({
       'mistral',
       'kokoro',
       'google',
+      'qwen',
       'deepgram',
       'rime',
       'playht',
@@ -448,6 +451,8 @@ export const localSpeechSettingsSchema = z.discriminatedUnion('mode', [
         .refine((voices) => voices.join(',').length <= 512, 'Voice IDs are too long'),
     })
     .strict(),
+  z.object({ mode: z.literal('qwen'), voice: z.enum(qwenVoices) }).strict(),
+  z.object({ mode: z.literal('google') }).strict(),
   z.object({ mode: z.literal('configured') }).strict(),
   z.object({ mode: z.literal('disabled') }).strict(),
   z

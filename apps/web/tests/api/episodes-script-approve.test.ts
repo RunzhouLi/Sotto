@@ -297,6 +297,22 @@ describe('POST /api/v1/episodes/[episodeId]/script/approve', () => {
       );
     });
 
+    it('keeps a Qwen selection independent of the site model when approving a script', async () => {
+      mockAuthenticateRequest.mockResolvedValue({ userId: 'user-1' });
+      mockEpisodeFindUnique.mockResolvedValue({
+        userId: 'user-1',
+        status: 'SCRIPT_READY',
+        user: { preferredTtsProvider: 'qwen' },
+      });
+      mockEpisodeFindUniqueOrThrow.mockResolvedValue({ ttsProvider: 'qwen' });
+      mockScriptFindUnique.mockResolvedValue({ turns: defaultTurns });
+      const response = await POST(createRequest(), await createParams('pod-1'));
+      expect(response.status).toBe(200);
+      expect(mockEpisodeUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { ttsProvider: 'qwen', ttsModel: 'qwen3-tts-flash' } })
+      );
+    });
+
     it('uses auto-model TTS defaults when none is selected or persisted', async () => {
       mockAuthenticateRequest.mockResolvedValue({ userId: 'user-1' });
       mockEpisodeFindUnique.mockResolvedValue({ userId: 'user-1', status: 'SCRIPT_READY' });

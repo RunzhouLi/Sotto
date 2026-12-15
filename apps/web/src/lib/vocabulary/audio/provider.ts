@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto';
 import { prismaUnfiltered as prisma } from '../../prisma';
 import { getAutoModelConfig } from '../../auto-model-config';
-import { resolveTtsProvider, ttsCacheIdentity } from '../../providers/tts';
+import {
+  resolveTtsProvider,
+  selectedTtsModel,
+  selectTtsProviderId,
+  getConfiguredTtsProviderId,
+  ttsCacheIdentity,
+} from '../../providers/tts';
 import type { SottoProviderExecution } from '../../sidedoor/credentials/runtime/provider-execution';
 import { VocabularyStudyNotFound, VocabularyStudyUnavailable } from '../study-state';
+import { getServerInfra } from '../../server-config';
 
-/** Local is an explicit requirement here. No configured cloud provider is substituted. */
 export async function resolveVocabularyAudio(
   courseId: string,
   text: string,
@@ -20,30 +26,27 @@ export async function resolveVocabularyAudio(
   });
   if (!course) throw new VocabularyStudyNotFound('Course not found.');
   if (course.user.preferredTtsProvider === 'disabled')
-    throw new VocabularyStudyUnavailable('Audio is disabled. Enable local speech in Settings.');
+    throw new VocabularyStudyUnavailable('Audio is disabled. Enable speech in Settings.');
   const settings = await getAutoModelConfig();
-  const model =
-    course.user.preferredTtsProvider === 'local'
-      ? course.user.preferredTtsModel
-      : settings.model.ttsProvider === 'local'
-        ? settings.model.ttsModel
-        : null;
+  await getServerInfra();
+  const providerId = selectTtsProviderId(
+    course.user.preferredTtsProvider,
+    getConfiguredTtsProviderId()
+  );
   const resolved = await resolveTtsProvider({
     userId: execution.userId,
     execution,
     episodeId: `vocabulary:${courseId}`,
-    requestedProvider: 'local',
-    requestedModel: model,
+    requestedProvider: providerId,
+    requestedModel: selectedTtsModel(course.user, providerId, settings.model),
     language: course.targetLang,
   }).catch((error: unknown) => {
     throw new VocabularyStudyUnavailable(
-      'Local pronunciation is unavailable. Check the local speech endpoint, model, and voices in Settings.',
+      'Pronunciation is unavailable. Check the selected speech provider in Settings.',
       { cause: error }
     );
   });
   const { provider } = resolved;
-  if (provider.providerId !== 'local')
-    throw new VocabularyStudyUnavailable('Local pronunciation is unavailable.');
   const voiceId = provider.getVoiceId(
     'HOST',
     `vocabulary:${courseId}`,

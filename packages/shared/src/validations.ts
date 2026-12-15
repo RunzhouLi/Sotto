@@ -15,7 +15,17 @@ export const createEpisodeSchema = z.object({
     )
     .optional(),
   ttsProvider: z
-    .enum(['elevenlabs', 'openai', 'cartesia', 'fish', 'hume', 'fal', 'replicate', 'google'])
+    .enum([
+      'elevenlabs',
+      'openai',
+      'cartesia',
+      'fish',
+      'hume',
+      'fal',
+      'replicate',
+      'google',
+      'qwen',
+    ])
     .optional(),
   aiModel: z.string().optional(),
   ttsModel: z.string().optional(),

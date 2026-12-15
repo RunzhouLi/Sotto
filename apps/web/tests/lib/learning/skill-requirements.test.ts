@@ -140,6 +140,15 @@ suite('learner speech access with canonical PostgreSQL credential selection', ()
     await configure({ ttsProvider: 'cartesia' }, 'openai');
     expect((await requirements()).ttsProvider).toBe('openai');
   });
+  it('requires listening with Qwen even without a Google speech credential', async () => {
+    vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
+    await configure({ ttsProvider: 'google' }, 'qwen');
+    const selected = await requirements();
+    expect(selected.ttsProvider).toBe('qwen');
+    expect(selected.skills.LISTENING.state).toBe('REQUIRED');
+    expect(selected.sttProvider).toBeNull();
+    vi.stubEnv('DASHSCOPE_API_KEY', undefined);
+  });
   it('honors disabled audio despite invalid configured speech credentials', async () => {
     await seed('cartesia', 'tts', false);
     await configure({ ttsProvider: 'cartesia', sttProvider: 'cartesia' }, 'disabled');

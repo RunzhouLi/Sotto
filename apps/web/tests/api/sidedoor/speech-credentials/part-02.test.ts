@@ -155,6 +155,27 @@ suite('speech tooling uses complete canonical credentials', () => {
     return { userId: original.userId, authorize, credential, signal: originalRequest.signal };
   }
 
+  it('previews Qwen WAV without a profile key and refuses other download origins', async () => {
+    vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
+    const body = { provider: 'qwen', voiceId: 'Lenn', text: 'Guten Morgen' };
+    let destination = 'https://other.example/audio.wav';
+    const sent: Request[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const outgoing = new Request(input, init);
+      sent.push(outgoing);
+      if (outgoing.method === 'POST')
+        return Response.json({ output: { finish_reason: 'stop', audio: { url: destination } } });
+      return new Response('RIFF0000WAVEdata');
+    });
+    expect((await preview.POST(request('preview', body))).status).toBe(400);
+    expect(sent).toHaveLength(1);
+    destination = 'http://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/audio.wav';
+    const response = await preview.POST(request('preview', body));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('audio/wav');
+    expect(sent.at(-1)?.headers.has('authorization')).toBe(false);
+  });
+
   it('checks saved media authority on redirects without recording provider usage', async () => {
     await seed();
     const captured = await execution();

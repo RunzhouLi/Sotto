@@ -26,6 +26,16 @@ beforeEach(() => {
 });
 
 describe('personal speech selection', () => {
+  it('never falls back to another cloud key for Qwen', async () => {
+    state.provider = 'qwen';
+    state.key = true;
+    vi.stubEnv('DASHSCOPE_API_KEY', '');
+    expect(await canResolveTts('learner')).toBe(false);
+    state.key = false;
+    vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
+    expect(await canResolveTts('learner')).toBe(true);
+    vi.unstubAllEnvs();
+  });
   it('uses the admin model unless the selected profile explicitly chose its own model', () => {
     const configured = { ttsProvider: 'fish' as const, ttsModel: 'drama-3' };
     expect(selectedTtsModel(null, 'fish', configured)).toBe('drama-3');

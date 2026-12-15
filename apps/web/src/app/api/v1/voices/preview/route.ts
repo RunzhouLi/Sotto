@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/api-keys';
+import { detectAudioFormat } from '@/lib/audio-format';
 import { voicePreviewSchema } from '@/lib/validations';
 import { checkRateLimit } from '@/lib/redis';
 import { estimateTtsCost, getProviderMeta, type TtsProviderId } from '@/lib/providers/tts-registry';
@@ -48,18 +49,21 @@ export async function POST(request: NextRequest) {
       await requireOriginalSottoAdmission(database, request, authed);
       return { userId };
     };
-    const saved = await sottoTransaction(prismaUnfiltered, (database) =>
-      captureSottoExecutionCredential(
-        database,
-        authorize,
-        'tts',
-        providerName,
-        true,
-        request.signal
-      )
-    );
+    const saved =
+      providerName === 'qwen'
+        ? null
+        : await sottoTransaction(prismaUnfiltered, (database) =>
+            captureSottoExecutionCredential(
+              database,
+              authorize,
+              'tts',
+              providerName,
+              true,
+              request.signal
+            )
+          );
     const credentials = saved ? sottoExecutionCredentialFields(saved) : null;
-    if (!credentials && providerName !== 'local' && providerName !== 'kokoro') {
+    if (!credentials && !['local', 'kokoro', 'qwen'].includes(providerName)) {
       return errorResponse(`No ${providerName} API key available`, 400);
     }
 
@@ -74,6 +78,7 @@ export async function POST(request: NextRequest) {
         'playht',
         'openai',
         'google',
+        'qwen',
         'deepgram',
         'rime',
         'hume',
@@ -121,7 +126,7 @@ export async function POST(request: NextRequest) {
 
   return new NextResponse(uint8, {
     headers: {
-      'Content-Type': 'audio/mpeg',
+      'Content-Type': detectAudioFormat(audioBuffer).mime,
       'Content-Length': audioBuffer.length.toString(),
     },
   });

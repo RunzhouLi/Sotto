@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { qwenVoices, qwenVoice } from '@/lib/providers/tts/qwen/voices';
 import { Button } from '@/components/ui/Button';
 import { LocalSpeechPicker } from './local-speech/LocalSpeechPicker';
 import { resumeEndpoint } from '@/app/welcome/session/resume-security';
@@ -11,7 +12,9 @@ export interface LocalSpeechSettingsProps {
   initialEndpoint: string;
   initialModel: string;
   initialVoices: string[];
-  initialMode: 'local' | 'configured' | 'disabled';
+  initialMode: 'local' | 'configured' | 'disabled' | 'google' | 'qwen';
+  qwenAvailable: boolean;
+  initialQwenVoice: string;
   configuredProviderLabel: string | null;
   configuredModelLabel: string | null;
   selectedProviderLabel: string | null;
@@ -24,6 +27,8 @@ export function LocalSpeechSettings({
   initialModel,
   initialVoices,
   initialMode,
+  qwenAvailable,
+  initialQwenVoice,
   configuredProviderLabel,
   configuredModelLabel,
   selectedProviderLabel,
@@ -34,9 +39,14 @@ export function LocalSpeechSettings({
   const [endpoint, setEndpoint] = useState(initialEndpoint);
   const [model, setModel] = useState(initialModel);
   const [voices, setVoices] = useState(initialVoices);
+  const [engine, setEngine] = useState<'qwen' | 'google'>(
+    initialMode === 'qwen' ? 'qwen' : 'google'
+  );
+  const [voice, setVoice] = useState(qwenVoice(initialQwenVoice));
   const [selectedMode, setSelectedMode] = useState(initialMode);
   const [usesConfiguredProvider, setUsesConfiguredProvider] = useState(
-    initialUsesConfiguredProvider && initialMode === 'configured'
+    initialUsesConfiguredProvider &&
+      (initialMode === 'configured' || initialMode === 'google' || initialMode === 'qwen')
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -102,7 +112,7 @@ export function LocalSpeechSettings({
     }
   }
 
-  async function save(mode: 'local' | 'configured' | 'disabled') {
+  async function save(mode: LocalSpeechSettingsProps['initialMode']) {
     setError('');
     setMessage('');
     const voiceIds = voices.map((voice) => voice.trim());
@@ -132,7 +142,9 @@ export function LocalSpeechSettings({
                 model: model.trim(),
                 voices: voiceIds,
               }
-            : { mode }
+            : mode === 'qwen'
+              ? { mode, voice }
+              : { mode }
         ),
       });
       if (!response.ok)
@@ -140,11 +152,15 @@ export function LocalSpeechSettings({
       setSelectedMode(mode);
       setUsesConfiguredProvider(mode === 'configured');
       setMessage(
-        mode === 'local'
-          ? 'Local speech selected for your profile.'
-          : mode === 'disabled'
-            ? 'Audio disabled for your profile.'
-            : `${configuredProviderLabel} selected with its configured default model.`
+        mode === 'qwen'
+          ? `Qwen selected with ${voice}.`
+          : mode === 'google'
+            ? 'Gemini selected for your profile.'
+            : mode === 'local'
+              ? 'Local speech selected for your profile.'
+              : mode === 'disabled'
+                ? 'Audio disabled for your profile.'
+                : `${configuredProviderLabel} selected with its configured default model.`
       );
       router.refresh();
     } catch (failure) {
@@ -172,12 +188,58 @@ export function LocalSpeechSettings({
           ? 'Audio disabled. Text learning continues; listening and speaking are skipped.'
           : selectedMode === 'local'
             ? 'Local speech is selected.'
-            : usesConfiguredProvider && configuredProviderLabel
-              ? `Configured speech: ${configuredProviderLabel}.`
-              : selectedProviderLabel
-                ? `Selected speech: ${selectedProviderLabel}.`
-                : 'No speech provider selected.'}
+            : !usesConfiguredProvider && (selectedMode === 'google' || selectedMode === 'qwen')
+              ? `Selected speech: ${selectedMode === 'google' ? 'Google Gemini' : 'Qwen'}.`
+              : usesConfiguredProvider && configuredProviderLabel
+                ? `Configured speech: ${configuredProviderLabel}.`
+                : selectedProviderLabel
+                  ? `Selected speech: ${selectedProviderLabel}.`
+                  : 'No speech provider selected.'}
       </p>
+      <div className={styles.engine}>
+        <label htmlFor="reading-engine">Reading engine</label>
+        <select
+          id="reading-engine"
+          value={engine}
+          disabled={busy}
+          onChange={(event) => setEngine(event.target.value === 'qwen' ? 'qwen' : 'google')}
+        >
+          <option value="google">Gemini</option>
+          <option value="qwen" disabled={!qwenAvailable}>
+            Qwen
+          </option>
+        </select>
+        {!qwenAvailable && (
+          <p className={styles.description}>
+            Qwen is unavailable because DASHSCOPE_API_KEY is missing on the server.
+          </p>
+        )}
+        {engine === 'qwen' && (
+          <>
+            <label htmlFor="qwen-voice">Qwen voice</label>
+            <select
+              id="qwen-voice"
+              value={voice}
+              disabled={busy || !qwenAvailable}
+              onChange={(event) => setVoice(qwenVoice(event.target.value))}
+            >
+              {qwenVoices.map((id) => (
+                <option key={id}>{id}</option>
+              ))}
+            </select>
+          </>
+        )}
+        <Button
+          onClick={() => void save(engine)}
+          disabled={
+            busy ||
+            (engine === 'qwen' && !qwenAvailable) ||
+            (engine === selectedMode && (engine === 'google' || voice === initialQwenVoice))
+          }
+        >
+          Save reading engine
+        </Button>
+      </div>
       {creditsBlocked && (
         <p role="alert" className={styles.error}>
           {creditProviderLabel} credits are exhausted. Audio generation is blocked for this

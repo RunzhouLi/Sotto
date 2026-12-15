@@ -8,7 +8,7 @@ import {
   voicePreviewSchema,
 } from '@/lib/validations';
 
-it.each(['fish', 'google'])(
+it.each(['fish', 'google', 'qwen'])(
   'accepts %s voice previews and episode provider selection',
   (provider) => {
     expect(

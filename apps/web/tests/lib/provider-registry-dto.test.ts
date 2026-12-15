@@ -110,6 +110,7 @@ describe('TTS Provider Client DTO', () => {
 
   it('includes Fish among BYOK TTS providers and excludes keyless locals', () => {
     expect(meta.map((m) => m.id)).toContain('fish');
+    expect(meta.map((m) => m.id)).not.toContain('qwen');
     expect(meta.map((m) => m.id)).not.toContain('kokoro');
     expect(meta.map((m) => m.id)).not.toContain('local');
   });

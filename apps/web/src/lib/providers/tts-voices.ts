@@ -7,6 +7,7 @@
  */
 
 import { scoreToneMatch, type VoiceMatchMetadata } from '../voice-pool';
+import { qwenVoices } from './tts/qwen/voices';
 import { infra } from '../server-config';
 
 export interface ProviderVoice {
@@ -15,6 +16,13 @@ export interface ProviderVoice {
   gender: 'male' | 'female';
   character: string;
 }
+
+export const QWEN_VOICE_POOL: ProviderVoice[] = qwenVoices.map((id, index) => ({
+  id,
+  name: id,
+  gender: index % 2 ? 'female' : 'male',
+  character: 'clear narrator',
+}));
 
 export const GEMINI_VOICE_POOL: ProviderVoice[] = [
   { id: 'Kore', name: 'Kore', gender: 'female', character: 'firm clear' },
@@ -508,6 +516,7 @@ export const PLAYHT_VOICE_POOL: ProviderVoice[] = [
 import type { TtsProviderId } from './tts-registry';
 
 const PROVIDER_VOICE_POOLS: Partial<Record<TtsProviderId, ProviderVoice[]>> = {
+  qwen: QWEN_VOICE_POOL,
   google: GEMINI_VOICE_POOL,
   fish: FISH_VOICE_POOL,
   cartesia: CARTESIA_VOICE_POOL,

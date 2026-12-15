@@ -29,6 +29,7 @@ export const TTS_PROVIDER_DISPLAY: Record<string, { label: string; shortLabel: s
   minimax: { label: 'MiniMax', shortLabel: 'MiniMax' },
   mistral: { label: 'Mistral (Voxtral)', shortLabel: 'Mistral' },
   kokoro: { label: 'Kokoro (Local)', shortLabel: 'Kokoro' },
+  qwen: { label: 'Qwen', shortLabel: 'Qwen' },
   google: { label: 'Google Gemini', shortLabel: 'Gemini' },
   deepgram: { label: 'Deepgram Aura', shortLabel: 'Aura' },
   rime: { label: 'Rime', shortLabel: 'Rime' },

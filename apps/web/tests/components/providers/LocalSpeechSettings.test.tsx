@@ -10,6 +10,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 const props = {
+  qwenAvailable: false,
+  initialQwenVoice: 'Lenn',
   initialEndpoint: 'http://local-tts:8090',
   initialModel: 'piper',
   initialVoices: ['de_DE-thorsten-high', 'de_DE-eva_k-x_low'],
@@ -29,6 +31,28 @@ const creditStatus = (blocked = false, provider = 'cartesia', providerLabel = 'C
   });
 
 describe('explicit local speech settings', () => {
+  it('disables Qwen with a reason when the server key is missing', async () => {
+    vi.stubGlobal('fetch', async () => creditStatus());
+    render(<LocalSpeechSettings {...props} />);
+    expect(screen.getByRole('option', { name: 'Qwen' })).toBeDisabled();
+    expect(screen.getByText(/DASHSCOPE_API_KEY/)).toBeVisible();
+    await screen.findByRole('button', { name: 'Check Cartesia credits' });
+  });
+
+  it('saves a selected Qwen voice for the profile', async () => {
+    const posted: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'PATCH') posted.push(JSON.parse(String(init.body)));
+      return creditStatus();
+    });
+    render(<LocalSpeechSettings {...props} qwenAvailable initialMode="google" />);
+    await userEvent.selectOptions(await screen.findByLabelText('Reading engine'), 'qwen');
+    await userEvent.selectOptions(screen.getByLabelText('Qwen voice'), 'Serena');
+    await userEvent.click(screen.getByRole('button', { name: 'Save reading engine' }));
+    await screen.findByText('Qwen selected with Serena.');
+    expect(posted).toEqual([{ mode: 'qwen', voice: 'Serena' }]);
+  });
+
   it('explains that a profile selection takes priority over shared admin defaults', async () => {
     vi.stubGlobal('fetch', async () => creditStatus());
     render(<LocalSpeechSettings {...props} />);

@@ -23,6 +23,7 @@ vi.mock('@/lib/prisma', () => ({
         role: 'USER',
         preferredLanguage: state.preferredLanguage,
         preferredTtsProvider: state.provider,
+        voicePreferences: [{ voiceId: 'Serena' }],
         preferredTtsModel: state.model,
       }),
     },
@@ -81,6 +82,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe('settings speech selection', () => {
+  it('restores a saved Qwen voice without changing the speech-to-text provider', async () => {
+    vi.stubEnv('DASHSCOPE_API_KEY', 'fixture');
+    state.speech = 'google';
+    state.provider = 'qwen';
+    state.model = null;
+    render(await SettingsPage());
+    expect(screen.getByLabelText('Reading engine')).toHaveValue('qwen');
+    expect(screen.getByLabelText('Qwen voice')).toHaveValue('Serena');
+    expect(screen.getByLabelText('Preferred speech-to-text model')).toBeEnabled();
+    vi.unstubAllEnvs();
+  });
   it('uses the Gemini speech key for transcription without an AI key', async () => {
     state.speech = 'google';
     render(await SettingsPage());

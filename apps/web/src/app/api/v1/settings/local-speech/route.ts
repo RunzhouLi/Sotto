@@ -3,6 +3,8 @@ import { readAccessJson } from 'thesidedoor-core/access/http';
 import { authenticateRequest } from '@/lib/api-keys';
 import { errorResponse } from '@/lib/api-response';
 import { prismaUnfiltered } from '@/lib/prisma';
+import { qwenConfigured } from '@/lib/providers/tts/qwen/config';
+import { qwenSpeaker } from '@/lib/providers/tts/qwen/voices';
 import { localSpeechSettingsSchema } from '@/lib/validations';
 import { getSiteConfig, setSiteConfig } from '@/lib/site-config';
 import { invalidateServerInfra } from '@/lib/server-config';
@@ -132,6 +134,8 @@ export async function PATCH(request: NextRequest) {
     const parsed = localSpeechSettingsSchema.safeParse(await readAccessJson(request));
     if (!parsed.success) return errorResponse(parsed.error.flatten(), 400);
     const selection = parsed.data;
+    if (selection.mode === 'qwen' && !qwenConfigured())
+      return errorResponse('Qwen requires DASHSCOPE_API_KEY on the server.', 400);
     if ((selection.mode === 'local' || selection.mode === 'check-credits') && !identity.isOwner)
       return errorResponse('Forbidden', 403);
     if (selection.mode === 'check-credits') {
@@ -202,6 +206,14 @@ export async function PATCH(request: NextRequest) {
           identity.userId,
           database
         );
+      }
+      if (selection.mode === 'qwen') {
+        const userId = identity.userId;
+        await database.userVoicePreference.upsert({
+          where: { userId_speaker: { userId, speaker: qwenSpeaker } },
+          create: { userId, speaker: qwenSpeaker, voiceId: selection.voice },
+          update: { voiceId: selection.voice },
+        });
       }
       return database.user.update({
         where: { id: identity.userId },

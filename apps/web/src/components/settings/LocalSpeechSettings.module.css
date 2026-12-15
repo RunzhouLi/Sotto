@@ -35,3 +35,24 @@
 .error {
   color: var(--color-error);
 }
+
+.engine {
+  display: grid;
+  gap: var(--spacing-sm);
+  max-width: 24rem;
+}
+
+.engine select,
+.engine button {
+  min-height: 44px;
+  min-width: 0;
+}
+
+.engine select {
+  padding: var(--spacing-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  font: inherit;
+}

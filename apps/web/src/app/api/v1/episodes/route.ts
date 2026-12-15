@@ -6,6 +6,8 @@ import { authenticateRequest } from '@/lib/api-keys';
 import { createEpisodeSchema } from '@/lib/validations';
 import { checkRateLimit } from '@/lib/redis';
 import { admitDurableJob, contentExtractionQueue, JobType } from '@/lib/queue';
+import { selectTtsProviderId, selectedTtsModel } from '@/lib/providers/tts';
+import { getProviderMeta } from '@/lib/providers/tts-registry';
 import { getAutoModelConfig } from '@/lib/auto-model-config';
 import { getGenerationFeatures, getJobPriority } from '@/lib/generation-features';
 import { getProviderForModel, isValidModelId } from '@/lib/providers/ai-registry';
@@ -140,17 +142,23 @@ export async function POST(request: NextRequest) {
     autoResolvedAiModel = autoConfig.model.aiModel;
     autoResolvedAiProvider = autoConfig.model.aiProvider;
   }
+  const userPref = await prisma.user.findUnique({
+    where: { id: authResult.userId },
+    select: { preferredAiModel: true, preferredTtsProvider: true, preferredTtsModel: true },
+  });
   if (!parsed.data.ttsProvider) {
-    autoResolvedTtsProvider = autoConfig.model.ttsProvider;
-    autoResolvedTtsModel = autoConfig.model.ttsModel;
+    const selected = selectTtsProviderId(
+      userPref?.preferredTtsProvider,
+      autoConfig.model.ttsProvider
+    );
+    if (!selected) return errorResponse('Enable speech in Settings to create audio.', 400);
+    autoResolvedTtsProvider = selected;
+    autoResolvedTtsModel =
+      selectedTtsModel(userPref, selected, autoConfig.model) ??
+      getProviderMeta(selected).defaultModel;
   }
 
-  // User preference fallback (only when no explicit model was requested)
   if (!requestedAiModel) {
-    const userPref = await prisma.user.findUnique({
-      where: { id: authResult.userId },
-      select: { preferredAiModel: true },
-    });
     if (userPref?.preferredAiModel) {
       const prefModel = userPref.preferredAiModel;
       if (isValidModelId(prefModel)) {

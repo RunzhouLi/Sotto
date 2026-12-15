@@ -3,7 +3,12 @@ import { prisma } from '@/lib/prisma';
 import { authenticateRequest } from '@/lib/api-keys';
 import { createSegmentsAndQueueAudio } from '@/lib/segment-creator';
 import { convertTurnsForProvider } from '@/lib/tts-tag-converter';
-import type { TtsProviderId } from '@/lib/providers/tts-registry';
+import { selectTtsProviderId, selectedTtsModel } from '@/lib/providers/tts';
+import {
+  getProviderMeta,
+  isValidProviderId,
+  type TtsProviderId,
+} from '@/lib/providers/tts-registry';
 import { invalidateEpisodeCache, publishEpisodeStatus } from '@/lib/redis';
 import { getAutoModelConfig } from '@/lib/auto-model-config';
 import { assignVoicesForEpisode } from '@/lib/voice-assigner';
@@ -31,6 +36,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     where: { id: episodeId },
     select: {
       userId: true,
+      user: { select: { preferredTtsProvider: true, preferredTtsModel: true } },
       status: true,
       ttsProvider: true,
       ttsModel: true,
@@ -69,16 +75,21 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   }
 
   const autoConfig = await getAutoModelConfig();
-  const nextTtsProvider = bodyTtsProvider ?? episode.ttsProvider ?? autoConfig.model.ttsProvider;
-  const nextTtsModel = bodyTtsProvider
-    ? (bodyTtsModel ?? null)
-    : (episode.ttsModel ?? autoConfig.model.ttsModel);
-  if (!nextTtsProvider) {
+  const nextTtsProvider =
+    bodyTtsProvider ??
+    episode.ttsProvider ??
+    selectTtsProviderId(episode.user?.preferredTtsProvider, autoConfig.model.ttsProvider);
+  if (!nextTtsProvider || !isValidProviderId(nextTtsProvider)) {
     return errorResponse('Choose a TTS provider before approving the script.', 400, {
       code: 'tts_provider_required',
     });
   }
 
+  const nextTtsModel = bodyTtsProvider
+    ? (bodyTtsModel ?? null)
+    : (episode.ttsModel ??
+      selectedTtsModel(episode.user, nextTtsProvider, autoConfig.model) ??
+      getProviderMeta(nextTtsProvider).defaultModel);
   try {
     assertProviderActivated(nextTtsProvider);
   } catch (error) {

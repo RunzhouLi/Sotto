@@ -8,7 +8,7 @@ export function sottoCredentialEndpoint(endpoint: SottoCredentialEndpoint) {
     endpoint === 'ai-keys'
       ? getAiProviderIds()
       : endpoint === 'byok'
-        ? [...getProviderIds(), 'suno']
+        ? [...getProviderIds().filter((provider) => provider !== 'qwen'), 'suno']
         : ['pexels'];
   return {
     providers,

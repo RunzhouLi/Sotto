@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { qwenConnection, qwenProfileVoice } from '../providers/tts/qwen/config';
+import { createHash, createHmac } from 'node:crypto';
 import type { Prisma } from '@/generated/prisma/client';
 import type { SkillRequirements } from '@sotto/shared';
 import { resolveSkillRequirementsInTransaction } from './skill-requirements';
@@ -70,6 +71,18 @@ export async function learningSpeechFingerprint(
     ['stt', requirements.sttProvider],
   ] as const) {
     if (!provider) continue;
+    if (scope === 'tts' && provider === 'qwen') {
+      const connection = qwenConnection();
+      fingerprints.tts = {
+        provider,
+        model: getProviderMeta(provider).defaultModel,
+        voice: await qwenProfileVoice(database, actor.userId),
+        credential: createHmac('sha256', connection.apiKey)
+          .update(connection.endpoint)
+          .digest('hex'),
+      };
+      continue;
+    }
     const credential = await captureSottoExecutionCredential(
       database,
       authorize,
