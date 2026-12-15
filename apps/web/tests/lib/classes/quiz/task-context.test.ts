@@ -113,6 +113,16 @@ beforeEach(() => {
 });
 
 describe('compiled grammar and vocabulary task context', () => {
+  it('normalizes grammar gaps before both reviews and publication', async () => {
+    configure(base, context, false, { question: '„Ich ___ .“' });
+    const result = await generateSectionQuestions(base);
+    expect(result[0].question).toBe(`${context}\n„Ich ___.“`);
+    for (const request of requests.filter((row) => row.name !== 'class_section_questions')) {
+      expect(JSON.stringify(request.input)).toContain('„Ich bin.“');
+      expect(JSON.stringify(request.input)).not.toContain('___ .');
+    }
+  });
+
   it.each([0, 1, 2, 3])(
     'inserts the exact authoritative lemma at the selected position %i',
     async (correctIndex) => {
@@ -231,6 +241,7 @@ describe('compiled grammar and vocabulary task context', () => {
             'describe what it expresses without giving its words or their reordered form'
           );
           expect(request.system).toContain('refer to the actual noun in the item');
+          expect(request.system).toContain('Check the scope of any modal verb');
         }
       }
     }

@@ -263,7 +263,7 @@ function normalizeQuestions(
         );
       const options = (q.distractors as string[]).map((option) => option.trim());
       options.splice(q.correctIndex, 0, vocabularyLemmas[q.targetIndex]);
-      return { ...q, question: q.question.replace(/_____[ \t]+([.,])/, '_____$1'), options };
+      return { ...q, options };
     });
   }
   const readingPassage = useSourcePassage
@@ -308,7 +308,7 @@ function normalizeQuestions(
     questionIndices,
     questions: raw.map((q) => ({
       question: requireTaskContext
-        ? `${(q.taskContext as string).trim()}\n${(q.question as string).trim()}`
+        ? `${(q.taskContext as string).trim()}\n${(q.question as string).trim().replace(/(_{2,})[ \t]+([.,])/g, '$1$2')}`
         : (q.question as string).trim(),
       options: (q.options as string[]).map((option) => option.trim()),
       correctIndex: q.correctIndex as number,
