@@ -14,7 +14,13 @@ vi.mock('@/components/learn/StartNextClass', () => ({
     <button>Continue {activeClassId}</button>
   ),
 }));
-vi.mock('@/components/learn/CourseNotesPanel', () => ({ CourseNotesPanel: () => null }));
+vi.mock('@/components/learn/CourseNotesPanel', () => ({
+  CourseNotesPanel: (props: { profileId: string; activeClassId: string }) => (
+    <div>
+      Notes {props.profileId} {props.activeClassId}
+    </div>
+  ),
+}));
 vi.mock('@/components/learn/SourcedClassEntry', () => ({ SourcedClassEntry: () => null }));
 vi.mock('@/components/learn/PedagogySelector', () => ({ PedagogySelector: () => null }));
 vi.mock('@/components/learn/vocabulary/VocabularySupportSettings', () => ({
@@ -48,6 +54,7 @@ it('keeps the active class visible and folds history and settings into its langu
   expect(screen.getByText('Class history')).not.toBeVisible();
   fireEvent.click(screen.getByText('Classes and course settings'));
   expect(screen.getByText('Class history')).toBeVisible();
+  expect(screen.getByText('Notes owner current')).toBeVisible();
   expect(screen.getByRole('link', { name: /Retake/ })).toHaveAttribute(
     'href',
     '/learn/placement?native=en&target=de'

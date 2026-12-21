@@ -16,8 +16,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
+from scripts.deploy.images.measure_image import PLATFORMS
 from scripts.deploy.images.metadata import digest, record
-from scripts.deploy.review.build_observer import TARGET, bounded_bytes
+from scripts.deploy.review.artifact import verify_import_protection, verify_local_image
+from scripts.deploy.review.build_observer import bounded_bytes
 from scripts.deploy.review.egress import (
     RULES_PATH,
     bridge_name,
@@ -26,7 +28,9 @@ from scripts.deploy.review.egress import (
 )
 from scripts.deploy.review.runtime.channel import RUNTIME_CHANNEL_ARGS, exchange
 from scripts.deploy.review.runtime.mounts import (
-    MOUNT_PROBE, container_inventory, resolve_mounts,
+    MOUNT_PROBE,
+    container_inventory,
+    resolve_mounts,
 )
 from scripts.deploy.review.runtime.policy import (
     admit_queue_getter,
@@ -39,7 +43,9 @@ from scripts.deploy.review.runtime.policy import (
     successor_helper_budget,
 )
 from scripts.deploy.review.runtime.recovery.workload import (
-    effective_tool_manifest, verify_rejected_delivery_intent, web_memory_delta,
+    effective_tool_manifest,
+    verify_rejected_delivery_intent,
+    web_memory_delta,
 )
 from scripts.deploy.review.runtime.release.migrations import (
     establishment_command,
@@ -98,7 +104,13 @@ class HostOperations:
     private_environment: dict[str, str]
     retained_initial_release: bool
 
-    def __init__(self, attempt: Attempt, lock: DeploymentLock) -> None:
+    arm_engine: str | None = None
+
+    def __init__(
+        self, attempt: Attempt, lock: DeploymentLock, *,
+        arm_engine: str | None = None,
+    ) -> None:
+        self.arm_engine = arm_engine
         self.attempt = attempt
         self.lock = lock
         self.root = Path(__file__).resolve().parents[4]
@@ -279,15 +291,28 @@ class HostOperations:
         return self.writer_binding(container) == binding
 
     def verify_storage(self) -> None:
-        from scripts.deploy.review.runtime.inventory.storage import verify_review_storage
+        from scripts.deploy.review.runtime.inventory.storage import (
+            verify_review_storage,
+        )
 
         verify_review_storage(self)
+
+    def engine_platform(self) -> str:
+        if self.arm_engine is None:
+            return PLATFORMS[0]
+        from scripts.deploy.review.runtime.recovery.image_import import (
+            verify_arm_engine,
+        )
+        verify_arm_engine(self, self.arm_engine)
+        return 'linux/arm64'
 
     def preflight(self) -> dict[str, object]:
         endpoint = os.environ.get('DOCKER_HOST') or self.docker(
             'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}',
         ).decode().strip()
-        if (endpoint not in {'unix:///var/run/docker.sock',
+        if self.arm_engine is not None:
+            self.engine_platform()
+        elif (endpoint not in {'unix:///var/run/docker.sock',
                               'unix:///run/docker.sock'}
                 or not sys.platform.startswith('linux')):
             raise ValueError('local-linux-docker-daemon-required')
@@ -347,38 +372,23 @@ class HostOperations:
             if {image['reference'] for image in images} != references:
                 raise ValueError('final-runtime-image-receipts-required')
         for receipt in images:
-            self.verify_image(receipt, require_import=require_imports)
+            self.verify_image(receipt, require_import=require_imports,
+                              platform=self.engine_platform())
 
-    def verify_image(self, receipt: dict[str, object], *, require_import: bool = True) -> None:
+    def verify_image(
+        self, receipt: dict[str, object], *, require_import: bool = True,
+        platform: str = PLATFORMS[0],
+    ) -> None:
         reference = cast(str, receipt['reference'])
-        actual = rows(json.loads(self.docker(
-            'image', 'inspect', reference,
-        )), 'image')
+        output = self.docker('image', 'inspect', reference)
+        actual = rows(json.loads(output), 'image')
         if len(actual) != 1:
             raise ValueError('unique-prestaged-image-required')
-        image = actual[0]
-        config = record(image.get('Config'), 'image configuration')
-        labels = record(config.get('Labels'), 'image labels')
-        if (
-            image.get('Id') != receipt['imageId']
-            or image.get('Os') != 'linux'
-            or image.get('Architecture') != 'amd64'
-            or labels.get('org.opencontainers.image.revision') != receipt['sha']
-            or reference not in cast(list[str], image.get('RepoDigests'))
-            or config.get('User') != '1000'
-        ):
-            raise ValueError('prestaged-image-identity-changed')
+        verify_local_image(actual[0], receipt, platform=platform)
         if require_import:
             name = ('sotto-review-import-' + cast(str, receipt['sha']) + '-'
                     + reference.rsplit(':', 1)[1] + '.json')
-            protection = private_json(RETENTION / name)
-            if (
-                protection.get('protected_images') != [receipt['imageId']]
-                or protection.get('image_ref') != reference
-                or protection.get('release_sha') != receipt['sha']
-                or protection.get('state') != 'verified'
-            ):
-                raise ValueError('verified-import-protection-required')
+            verify_import_protection(private_json(RETENTION / name), receipt)
 
     def capacity(self) -> None:
         self._capacity(concurrent_memory(self.manifest) + web_memory_delta(self.root, self.attempt))
@@ -510,7 +520,9 @@ class HostOperations:
         return verify_archive(path, budget)
 
     def runtime_environment(self) -> Path:
-        from scripts.deploy.review.runtime.inventory.environment import stage_runtime_environment
+        from scripts.deploy.review.runtime.inventory.environment import (
+            stage_runtime_environment,
+        )
 
         return stage_runtime_environment(self)
 
@@ -582,6 +594,7 @@ class HostOperations:
     ) -> list[str]:
         from scripts.deploy.review.runtime.inventory.environment import (
             admit_predecessor_helper_environment,
+            build_helper_command,
             runtime_helper_environment,
         )
 
@@ -592,6 +605,9 @@ class HostOperations:
             raise ValueError('unsupported-reviewed-tool-network')
         if predecessor_tool != 'pause' and predecessor is None:
             raise ValueError('retained-review-predecessor-required')
+        platform = self.engine_platform()
+        if receipt.get('platform', PLATFORMS[0]) != platform:
+            raise ValueError('review-helper-platform-mismatch')
         if predecessor is None:
             values = runtime_helper_environment(self)
         else:
@@ -604,43 +620,10 @@ class HostOperations:
                 self.successor_helper_capacity()
             else:
                 self.capacity()
-        values.update({'COMMIT_SHA': cast(str, receipt['sha']),
-                       'HOME': '/home/sotto',
-                       'CODEX_HOME': '/home/sotto/.codex'})
-        heap = runtime_policy(self.manifest)['helperHeapMiB']
-        values['NODE_OPTIONS'] = (values.get('NODE_OPTIONS', '')
-                                 + f' --max-old-space-size={heap}').strip()
-        encoded = ''.join(f'{name}={value}\n'
-                          for name, value in sorted(values.items())).encode()
-        private_env = self.attempt.directory / (
-            'tool-' + hashlib.sha256(encoded).hexdigest() + '.env'
+        return build_helper_command(
+            self, values, receipt, entrypoint, arguments, platform,
+            network, mounts, container_name,
         )
-        if not private_env.exists():
-            self.private_file(private_env, encoded)
-        elif bounded_bytes(private_env, private=True) != encoded:
-            raise ValueError('stage-tool-environment-changed')
-        command = ['docker']
-        if container_name is None:
-            command.extend(['run', '--rm', '-i'])
-        else:
-            command.extend(['create', '-i', '--name', container_name,
-                            '--label', 'io.sotto.review-attempt='
-                            + self.attempt.manifest_hash])
-        command.extend([
-            '--pull', 'never', '--platform',
-            'linux/amd64', '--read-only', '--tmpfs', '/tmp',
-            '--network', network, '--user', '1000',
-            '--memory', str(helper_memory(self.manifest)),
-            '--memory-swap', str(helper_memory(self.manifest)),
-            '--workdir', '/app/apps/web', '--env-file',
-            str(private_env), '--env', 'TSX_DISABLE_CACHE=1',
-            '--env', 'TSX_TSCONFIG_PATH=/app/apps/web/tsconfig.json',
-        ])
-        for mount in mounts:
-            command.extend(['--mount', mount])
-        command.extend(['--entrypoint', entrypoint,
-                        cast(str, receipt['reference']), *arguments])
-        return command
 
     def check_stage(
         self, stage: Mapping[str, object], previous: Mapping[str, object],
@@ -762,11 +745,17 @@ class HostOperations:
     ) -> object:
         """Bind the helper before start and audit its exit."""
         from scripts.deploy.review.runtime.inventory.environment import (
-            admitted_redis_namespace, retained_inventory_network, retained_inventory_phase,
+            admitted_redis_namespace,
+            retained_inventory_network,
+            retained_inventory_phase,
             review_helper_mounts,
         )
-        from scripts.deploy.review.runtime.inventory.queue_snapshot import approved_assessment_cleanup
-        from scripts.deploy.review.runtime.release.assessment_workspace import remove_assessment_workspace
+        from scripts.deploy.review.runtime.inventory.queue_snapshot import (
+            approved_assessment_cleanup,
+        )
+        from scripts.deploy.review.runtime.release.assessment_workspace import (
+            remove_assessment_workspace,
+        )
         if mode not in {'capture', 'inspect', 'prepare', 'providers',
                         'queues', 'continuation', 'consumers', 'workloads',
                         'paused-admission', 'queue-policy', 'retained-single-client',

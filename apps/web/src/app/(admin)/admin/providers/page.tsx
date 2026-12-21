@@ -28,30 +28,41 @@ export default async function AdminProvidersPage() {
   const session = await auth();
   const userId = session!.user!.id!;
 
-  const [config, testable, byokKeys, aiKeys, claudeStatus, codexStatus, infra, user, latestCourse] =
-    await Promise.all([
-      getAutoModelConfig(),
-      getTestableProviders(userId),
-      listByokProviders(userId),
-      listAiProviders(userId),
-      getAgentStatus('claude-code'),
-      getAgentStatus('codex'),
-      getServerInfra(),
-      prisma.user.findUniqueOrThrow({
-        where: { id: userId },
-        select: {
-          voicePreferences: { where: { speaker: qwenSpeaker }, select: { voiceId: true } },
-          preferredTtsProvider: true,
-          preferredTtsModel: true,
-          preferredLanguage: true,
-        },
-      }),
-      prisma.course.findFirst({
-        where: { userId },
-        orderBy: { updatedAt: 'desc' },
-        select: { targetLang: true },
-      }),
-    ]);
+  const [
+    config,
+    testable,
+    byokKeys,
+    aiKeys,
+    claudeStatus,
+    codexStatus,
+    agyStatus,
+    infra,
+    user,
+    latestCourse,
+  ] = await Promise.all([
+    getAutoModelConfig(),
+    getTestableProviders(userId),
+    listByokProviders(userId),
+    listAiProviders(userId),
+    getAgentStatus('claude-code'),
+    getAgentStatus('codex'),
+    getAgentStatus('agy'),
+    getServerInfra(),
+    prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        voicePreferences: { where: { speaker: qwenSpeaker }, select: { voiceId: true } },
+        preferredTtsProvider: true,
+        preferredTtsModel: true,
+        preferredLanguage: true,
+      },
+    }),
+    prisma.course.findFirst({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' },
+      select: { targetLang: true },
+    }),
+  ]);
   const configured = getProviderMeta(config.model.ttsProvider);
   const selected = selectTtsProviderId(user.preferredTtsProvider, config.model.ttsProvider);
   const language = latestCourse?.targetLang ?? user.preferredLanguage;
@@ -64,19 +75,21 @@ export default async function AdminProvidersPage() {
   }));
   const configuredAiProviders = aiKeys.map((k) => ({ provider: k.provider, isValid: k.isValid }));
   const disabledSystemAiProviders = resolveDisabledSystemAiProviders(config);
-  const [claudeOffering, codexOffering] = await Promise.all([
+  const [claudeOffering, codexOffering, agyOffering] = await Promise.all([
     getAgentModelOffering('claude-code', { autoConfig: config }),
     getAgentModelOffering('codex', { autoConfig: config }),
+    getAgentModelOffering('agy', { autoConfig: config }),
   ]);
   const agentModels = {
     'claude-code': claudeOffering.models,
     codex: codexOffering.models,
+    agy: agyOffering.models,
   };
   const aiSystemProviders = [
     {
       id: 'claude-code',
       label: 'Claude Code',
-      description: 'Linked via the local Claude Code CLI. No API key needed.',
+      description: 'Linked via the Claude Code CLI or Sidedoor host CLI bridge. No API key needed.',
       available: claudeStatus.readiness === 'ready',
       readiness: claudeStatus.readiness,
       credentialReloadAvailable: credentialReloadAvailable('claude-code'),
@@ -85,11 +98,21 @@ export default async function AdminProvidersPage() {
     {
       id: 'codex',
       label: 'Codex',
-      description: 'Linked via the local Codex CLI. No API key needed.',
+      description: 'Linked via the Codex CLI or Sidedoor host CLI bridge. No API key needed.',
       available: codexStatus.readiness === 'ready',
       readiness: codexStatus.readiness,
       credentialReloadAvailable: credentialReloadAvailable('codex'),
       disabled: disabledSystemAiProviders.has('codex'),
+    },
+    {
+      id: 'agy',
+      label: 'Antigravity',
+      description:
+        'Linked via the Antigravity CLI (agy) or Sidedoor host CLI bridge. No API key needed.',
+      available: agyStatus.readiness === 'ready',
+      readiness: agyStatus.readiness,
+      credentialReloadAvailable: credentialReloadAvailable('agy'),
+      disabled: disabledSystemAiProviders.has('agy'),
     },
   ];
 
@@ -98,7 +121,7 @@ export default async function AdminProvidersPage() {
   const STT_ONLY_AI = new Set(['deepgram', 'assemblyai', 'together', 'gladia', 'speechmatics']);
   const aiProviders = getAllAiProviderMeta()
     .filter((p) => !STT_ONLY_AI.has(p.id))
-    .filter((p) => !disabledSystemAiProviders.has(p.id as 'claude-code' | 'codex'))
+    .filter((p) => !disabledSystemAiProviders.has(p.id as 'claude-code' | 'codex' | 'agy'))
     .map((p) => ({
       id: p.id,
       displayName: p.displayName,
@@ -106,17 +129,17 @@ export default async function AdminProvidersPage() {
         ? { discoverySource: claudeOffering.source, discoveryError: claudeOffering.error }
         : p.id === 'codex'
           ? { discoverySource: codexOffering.source, discoveryError: codexOffering.error }
-          : {}),
-      models: (p.id === 'claude-code' || p.id === 'codex' ? agentModels[p.id] : p.models).map(
-        (m) => ({
-          id: m.id,
-          displayName: m.displayName,
-          tier: m.tier,
-          price: m.pricing
-            ? `$${m.pricing.inputPerMTok}/$${m.pricing.outputPerMTok} per MTok`
-            : undefined,
-        })
-      ),
+          : p.id === 'agy'
+            ? { discoverySource: agyOffering.source, discoveryError: agyOffering.error }
+            : {}),
+      models: (p.id === 'claude-code' || p.id === 'codex' || p.id === 'agy'
+        ? agentModels[p.id]
+        : p.models
+      ).map((m) => ({
+        id: m.id,
+        displayName: m.displayName,
+        tier: m.tier,
+      })),
     }));
 
   const ttsProviders = getAllProviderMeta().map((p) => ({

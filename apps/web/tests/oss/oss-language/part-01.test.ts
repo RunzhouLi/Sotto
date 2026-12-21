@@ -500,6 +500,7 @@ describe('self-hosted language-learning surfaces', () => {
     expect(appComposeSource).toContain(
       'image: ${SOTTO_WEB_IMAGE:-sotto-web}:${SOTTO_IMAGE_TAG:-local}'
     );
+    expect(appComposeSource).toMatch(/^  web:\n(?:    .*\n)*?    init: true$/m);
     expect(appComposeSource).toContain('NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}');
     expect(workersComposeSource).toContain(
       'image: ${SOTTO_WORKERS_IMAGE:-sotto-workers}:${SOTTO_IMAGE_TAG:-local}'
@@ -509,14 +510,13 @@ describe('self-hosted language-learning surfaces', () => {
     );
     expect(webDockerSource).toContain('npm rebuild thesidedoor-flock');
     expect(workerDockerSource).toContain('npm rebuild thesidedoor-flock');
-    expect(appComposeSource).toContain('SOTTO_CREDENTIAL_SYNC_DIR: /run/cli-credentials');
-    expect(appComposeSource).toContain('${SOTTO_STACK:?Set SOTTO_STACK}-cli-credentials');
-    expect(workersComposeSource).toContain('credential-sync:');
-    expect(workersComposeSource).toContain('${CODEX_AUTH_DIR:-/dev/null}:/host-codex:ro');
-    expect(workersComposeSource).toContain(
-      './scripts/agent/sync-cli-credentials.sh:/usr/local/bin/sync-cli-credentials:ro'
-    );
-    expect(deploySource).toContain('=== Syncing host CLI credentials ===');
+    expect(appComposeSource).not.toContain('SOTTO_CREDENTIAL_SYNC_DIR');
+    expect(appComposeSource).not.toContain('cli-credentials');
+    expect(workersComposeSource).not.toContain('credential-sync:');
+    expect(workersComposeSource).not.toContain('CODEX_AUTH_DIR');
+    expect(workersComposeSource).not.toContain('sync-cli-credentials.sh');
+    expect(deploySource).not.toContain('=== Syncing host CLI credentials ===');
+    expect(deploySource).not.toContain('credential-sync');
     expect(webDockerSource).toContain('"@openai/codex@${CODEX_VERSION}"');
     expect(workerBaseDockerSource).toContain('"@openai/codex@${CODEX_VERSION}"');
     for (const image of [webDockerSource, workerBaseDockerSource]) {

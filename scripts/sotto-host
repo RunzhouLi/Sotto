@@ -68,6 +68,11 @@ sotto-host — manage a self-hosted Sotto
   sotto-host rollback
       Return to the tag the last update replaced.
 
+  sotto-host agent-bridge [sidedoor-cli-bridge options]
+      Run Sidedoor's host CLI bridge over a Unix socket under SOTTO_DIR/cli-bridge
+      so Docker containers can invoke host claude, codex, and agy CLIs without
+      copying credentials into containers.
+
   sotto-host help
 
   Environment:
@@ -503,7 +508,6 @@ cmd_update() {
   info "Downloading configuration for release ${target}..."
   source_base="${SOTTO_RAW_BASE:-https://raw.githubusercontent.com/${SOTTO_REPOSITORY}/${revision}}"
   curl -fsSL "$source_base/docker-compose.selfhost.yml" -o "$STAGING_DIR/docker-compose.yml" || fail "Could not download release Compose configuration."
-  curl -fsSL "$source_base/scripts/agent/sync-cli-credentials.sh" -o "$STAGING_DIR/sync-cli-credentials.sh" || fail "Could not download release credential synchronization."
   curl -fsSL "$source_base/scripts/selfhost/images.sh" -o "$STAGING_DIR/images.sh" || fail "Could not download release image verification helper."
   cp "$SOTTO_DIR/.env" "$STAGING_DIR/.env"
   [ ! -f "$SOTTO_DIR/docker-compose.override.yml" ] || cp "$SOTTO_DIR/docker-compose.override.yml" "$STAGING_DIR/docker-compose.override.yml"
@@ -540,7 +544,7 @@ cmd_update() {
   SOTTO_DIR="$install_dir/previous"
   set_env_value SOTTO_IMAGE_TAG "$from"
   SOTTO_DIR="$install_dir"
-  for file in .env docker-compose.yml sync-cli-credentials.sh images.sh; do
+  for file in .env docker-compose.yml images.sh; do
     cp "$STAGING_DIR/$file" "$SOTTO_DIR/$file"
   done
 
@@ -636,6 +640,33 @@ cmd_rollback() {
   fail "The previous release did not become healthy. Inspect docker compose logs."
 }
 
+cmd_agent_bridge() {
+  local bridge_dir="$SOTTO_DIR/cli-bridge"
+  local socket_path="$bridge_dir/bridge.sock"
+  local token_file="$bridge_dir/bridge.token"
+  mkdir -p "$bridge_dir"
+  chmod 700 "$bridge_dir"
+  if [ ! -f "$token_file" ]; then
+    if command -v openssl >/dev/null 2>&1; then
+      openssl rand -hex 32 > "$token_file"
+    elif command -v node >/dev/null 2>&1; then
+      node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))" > "$token_file"
+    else
+      fail "Either openssl or node is required to generate the CLI bridge token."
+    fi
+    chmod 600 "$token_file"
+  fi
+  info "Starting Sidedoor host CLI bridge on ${socket_path}"
+  info "Set SIDEDOOR_CLI_BRIDGE_SOCKET and SIDEDOOR_CLI_BRIDGE_TOKEN (from ${token_file}) in Sotto."
+  if command -v sidedoor-cli-bridge >/dev/null 2>&1; then
+    exec sidedoor-cli-bridge --socket "$socket_path" --token-file "$token_file" --state-dir "$bridge_dir" "$@"
+  fi
+  if command -v npx >/dev/null 2>&1; then
+    exec npx --yes --package thesidedoor-core@0.8.1 sidedoor-cli-bridge --socket "$socket_path" --token-file "$token_file" --state-dir "$bridge_dir" "$@"
+  fi
+  fail "Install sidedoor-cli-bridge (npm i -g thesidedoor-core@0.8.1) or Node.js/npx to run the host bridge."
+}
+
 CHECK_ONLY=0
 BACKUP=1
 TO_REF=""
@@ -643,6 +674,10 @@ command=${1:-help}
 shift || true
 if [ "$command" = access ]; then
   cmd_access "$@"
+  exit
+fi
+if [ "$command" = agent-bridge ]; then
+  cmd_agent_bridge "$@"
   exit
 fi
 while [ $# -gt 0 ]; do
