@@ -1,7 +1,7 @@
 name: Fork ARM64
 on:
   push:
-    branches: [main]
+    branches: [main, 'sync/**']
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   image:
-    if: github.repository == 'RunzhouLi/Sotto' && github.ref == 'refs/heads/main'
+    if: github.repository == 'RunzhouLi/Sotto' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sync/'))
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
@@ -47,17 +47,20 @@ jobs:
           docker run --rm --network none --entrypoint codex "$IMAGE" --version | grep -Fx 'codex-cli 0.177.4'
           bash "scripts/deploy/smoke-${ROLE%s}-image.sh" "$IMAGE"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        if: github.ref == 'refs/heads/main'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push image and export the same build for hosts without package tokens
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           docker push "$IMAGE"
           docker save "$IMAGE" | zstd -T0 -3 > "$ROLE.tar.zst"
           sha256sum "$ROLE.tar.zst" > "$ROLE.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.ref == 'refs/heads/main'
         with:
           name: ${{ matrix.role }}-${{ github.sha }}
           path: |

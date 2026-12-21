@@ -2,7 +2,7 @@
 set -euo pipefail
 
 image="${1:?Usage: smoke-worker-image.sh IMAGE}"
-bash "$(dirname "${BASH_SOURCE[0]}")/checks/cli-home.sh" "$image" "${2:-1001}"
+bash "$(dirname "${BASH_SOURCE[0]}")/checks/runtime-user.sh" "$image" "${2:-1001}"
 bash "$(dirname "${BASH_SOURCE[0]}")/checks/native-runtime.sh" "$image" glibc
 suffix="sotto-image-smoke-$$"
 cleanup() {
@@ -74,7 +74,7 @@ docker run --rm --network "$suffix" \
         assert.equal(receipt.text.manifest.hasNonWhitespace, true);
         assert.equal(receipt.image.mimeType, "image/png");
       } finally { await rm(directory, { recursive: true, force: true }); }
-      console.log("Worker imports, migrations, CLIs, Chromium, Markit, sharp and native page rendering passed");
+      console.log("Worker imports, migrations, Chromium, Markit, sharp and native page rendering passed");
       process.exit(0);
     '\''
   '

@@ -30,6 +30,7 @@ interface PracticePageProps {
     target?: string;
     auto?: string;
     kind?: string;
+    scope?: string;
   }>;
 }
 
@@ -86,6 +87,11 @@ export default async function PracticePage({ searchParams }: PracticePageProps) 
                 !sessionId && params.course === course.id ? (params.auto ?? null) : null
               }
               initialKind={!sessionId && params.course === course.id ? (params.kind ?? null) : null}
+              initialCourseNotesOnly={
+                !sessionId &&
+                params.scope === 'notes' &&
+                (!params.course || params.course === course.id)
+              }
             />
           ))}
         </div>

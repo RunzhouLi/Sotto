@@ -61,3 +61,10 @@ it('checks the saved session belongs to both the selected course and the learner
   );
   expect(screen.getByText('Course not found.')).toBeVisible();
 });
+
+it('selects notes-only practice when requested for the owned course', async () => {
+  render(await PracticePage({ searchParams: Promise.resolve({ course: 'de', scope: 'notes' }) }));
+  expect(
+    await screen.findByRole('button', { name: 'Course notes only', pressed: true })
+  ).toBeVisible();
+});

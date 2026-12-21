@@ -429,11 +429,20 @@ def captured_runtime(path: Path) -> dict[str, tuple[str, str]]:
     return result
 
 
+def check_owner(labels: object, release: object, project: str, service: str) -> None:
+    if not isinstance(labels, dict) or any(labels.get(key) != value for key, value in {
+        'org.opencontainers.image.revision': release,
+        'com.docker.compose.project': project,
+        'com.docker.compose.service': service,
+    }.items()):
+        raise ValueError('Runtime release or ownership changed')
+
+
 def inspect_enabled_runtime(
     identifier: str, image: str, release: str, project: str, service: str,
     directory: Path | None = None,
     *, activation_mode: str = 'release-record',
-) -> None:
+) -> dict[str, object]:
     if activation_mode not in {'release-record', 'implicit-enabled'} or (
         activation_mode == 'implicit-enabled' and directory is not None
     ):
@@ -445,17 +454,11 @@ def inspect_enabled_runtime(
     config, state = row.get('Config'), row.get('State')
     if not isinstance(config, dict) or not isinstance(state, dict):
         raise ValueError('Actual runtime configuration required')
-    labels = config.get('Labels')
+    check_owner(config.get('Labels'), release, project, service)
     if row.get('Id') != identifier or row.get('Image') != image or state.get(
         'Running'
     ) is not True or state.get('OOMKilled') is not False:
         raise ValueError('Healthy exact captured runtime required')
-    if not isinstance(labels, dict) or any(labels.get(key) != value for key, value in {
-        'org.opencontainers.image.revision': release,
-        'com.docker.compose.project': project,
-        'com.docker.compose.service': service,
-    }.items()):
-        raise ValueError('Runtime release or ownership changed')
     entries = config.get('Env')
     if not isinstance(entries, list) or not all(isinstance(item, str) for item in entries):
         raise ValueError('Runtime environment metadata required')
@@ -500,7 +503,7 @@ def inspect_enabled_runtime(
                 or destination in target.parents
             ):
                 raise ValueError('Implicit provider activation has a covering mount')
-        return
+        return row
     if activation != [activation_name + '=' + str(destination / 'fish.json')]:
         raise ValueError('Unique release-bound provider authority required')
     selected = [mount for mount in mounts if isinstance(mount, dict)
@@ -513,59 +516,67 @@ def inspect_enabled_runtime(
     if not source.is_absolute() or (directory is not None and source != directory):
         raise ValueError('Runtime provider activation directory changed')
     enabled_activation(source, release)
+    return row
+
+
+def runtime_project(stack: str, layout: str, service: str) -> str:
+    if layout not in {'blue', 'green', 'single'}:
+        raise ValueError('Exact runtime layout required')
+    return stack + '-' + layout if service == 'web' and layout != 'single' else stack
+
+
+def previous_runtimes(continuity: Mapping[str, object]) -> dict[str, dict[str, str]]:
+    web = captured_runtime(Path(os.environ['PREVIOUS_APP_IMAGES']))
+    workers = captured_runtime(Path(os.environ['PREVIOUS_WORKER_IMAGES']))
+    if set(web) != {'web'} or set(workers) != WORKERS:
+        raise ValueError('Existing web and all three workers required')
+    reviewed = cast(dict[str, dict[str, str]], continuity['previousRuntimes'])
+    for service, captured in (web | workers).items():
+        runtime = reviewed[service]
+        if (runtime['containerId'], runtime['imageId']) != captured:
+            raise ValueError('Captured previous runtime differs from review')
+    return reviewed
 
 
 def existing_continuity(bound: Path, old_slot: str) -> None:
     continuity = bound_continuity(bound)
-    web = captured_runtime(Path(os.environ['PREVIOUS_APP_IMAGES']))
-    workers = captured_runtime(Path(os.environ['PREVIOUS_WORKER_IMAGES']))
-    if set(web) != {'web'} or set(workers) != WORKERS or old_slot not in {'blue', 'green'}:
-        raise ValueError('Existing web and all three workers required')
-    reviewed = cast(dict[str, dict[str, str]], continuity['previousRuntimes'])
-    stack = os.environ['SOTTO_STACK']
-    for service, (identifier, image) in {**web, **workers}.items():
-        runtime = reviewed[service]
-        if {key: runtime[key] for key in ('containerId', 'imageId')} != {
-            'containerId': identifier, 'imageId': image,
-        }:
-            raise ValueError('Captured previous runtime differs from review')
-        project = stack + '-' + old_slot if service == 'web' else stack
+    for service, runtime in previous_runtimes(continuity).items():
+        project = runtime_project(os.environ['SOTTO_STACK'], old_slot, service)
         inspect_enabled_runtime(
-            identifier, image, cast(str, continuity['previousReleaseSha']),
-            project, service,
+            runtime['containerId'], runtime['imageId'],
+            cast(str, continuity['previousReleaseSha']), project, service,
             activation_mode=runtime.get('activationMode', 'release-record'),
         )
 
 
+def service_ids(project: str, service: str) -> list[str]:
+    return runtime_command(['ps', '-q', '--no-trunc', '--filter',
+        'label=com.docker.compose.project=' + project, '--filter',
+        'label=com.docker.compose.service=' + service]).decode().split()
+
+
 def candidate_continuity(directory: Path, slot: str) -> None:
-    if slot not in {'blue', 'green'}:
-        raise ValueError('Exact candidate slot required')
     stack, release = os.environ['SOTTO_STACK'], os.environ['SOTTO_RELEASE_SHA']
     enabled_activation(directory, release)
     for service in ['web', *sorted(WORKERS)]:
-        project = stack + '-' + slot if service == 'web' else stack
-        identifiers = runtime_command([
-            'ps', '-q', '--no-trunc', '--filter', 'label=com.docker.compose.project=' + project,
-            '--filter', 'label=com.docker.compose.service=' + service,
-        ]).decode().split()
-        if len(identifiers) != 1 or not re.fullmatch(r'[a-f0-9]{64}', identifiers[0]):
+        project = runtime_project(stack, slot, service)
+        ids = service_ids(project, service)
+        if len(ids) != 1 or not re.fullmatch(r'[a-f0-9]{64}', ids[0]):
             raise ValueError('Unique candidate service required')
         reference = os.environ['SOTTO_WEB_IMAGE_REF' if service == 'web' else 'SOTTO_WORKERS_IMAGE_REF']
         image = runtime_command(['image', 'inspect', '--format', '{{.Id}}', reference]).decode().strip()
-        inspect_enabled_runtime(identifiers[0], image, release, project, service, directory)
+        inspect_enabled_runtime(ids[0], image, release, project, service, directory)
 
 
 def overlap_continuity(bound: Path, directory: Path, old_slot: str, slot: str) -> None:
     continuity = bound_continuity(bound)
     web = captured_runtime(Path(os.environ['PREVIOUS_APP_IMAGES']))
-    if set(web) != {'web'} or old_slot not in {'blue', 'green'}:
+    if set(web) != {'web'} or {old_slot, slot} != {'blue', 'green'}:
         raise ValueError('Captured previous web required')
     identifier, image = web['web']
     reviewed = cast(dict[str, dict[str, str]], continuity['previousRuntimes'])
     runtime = reviewed['web']
-    if {key: runtime[key] for key in ('containerId', 'imageId')} != {
-        'containerId': identifier, 'imageId': image,
-    }:
+    if (runtime['containerId'], runtime['imageId']) != (identifier, image):
         raise ValueError('Captured previous web differs from review')
     inspect_enabled_runtime(identifier, image, cast(str, continuity['previousReleaseSha']),
                             os.environ['SOTTO_STACK'] + '-' + old_slot, 'web',
@@ -871,45 +882,37 @@ def schema_preparation(directory: Path) -> None:
     atomic_json(directory / 'schema-preparation.json', proof)
 
 
+def stopped_service(continuity: Mapping[str, object], old_slot: str, service: str,
+                    runtime: Mapping[str, str]) -> dict[str, object]:
+    identifier, image = runtime['containerId'], runtime['imageId']
+    rows = json.loads(runtime_command(['inspect', identifier]))
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        raise ValueError('Unique stopped runtime required')
+    row = rows[0]
+    project = runtime_project(os.environ['SOTTO_STACK'], old_slot, service)
+    config, host, state = row.get('Config'), row.get('HostConfig'), row.get('State')
+    labels = config.get('Labels') if isinstance(config, dict) else None
+    check_owner(labels, continuity['previousReleaseSha'], project, service)
+    policy = host.get('RestartPolicy') if isinstance(host, dict) else None
+    if policy != {'Name': 'unless-stopped', 'MaximumRetryCount': 0}:
+        raise ValueError('Stopped runtime restart policy changed')
+    if row.get('Id') != identifier or row.get('Image') != image or (
+        not isinstance(state, dict) or state.get('Status') != 'exited'
+        or state.get('Error') != '' or type(state.get('ExitCode')) is not int
+        or any(state.get(key) is not False for key in
+               ('Dead', 'Paused', 'Restarting', 'Running', 'OOMKilled'))
+        or state.get('ExitCode') not in ((0, 143) if service == 'web' else (0,))
+    ):
+        raise ValueError('Graceful captured runtime settlement required')
+    if service_ids(project, service):
+        raise ValueError('A replacement previous service remains running')
+    return {'containerId': identifier, 'imageId': image, 'exitCode': state['ExitCode']}
+
+
 def stopped_continuity(bound: Path, old_slot: str) -> dict[str, object]:
     continuity = bound_continuity(bound)
-    runtimes = captured_runtime(Path(os.environ['PREVIOUS_WORKER_IMAGES']))
-    runtimes.update(captured_runtime(Path(os.environ['PREVIOUS_APP_IMAGES'])))
-    if set(runtimes) != WORKERS | {'web'} or old_slot not in {'blue', 'green'}:
-        raise ValueError('All four previous runtimes required')
-    reviewed = cast(dict[str, dict[str, str]], continuity['previousRuntimes'])
-    proof: dict[str, object] = {}
-    for service, (identifier, image) in runtimes.items():
-        if (identifier, image) != (
-            reviewed[service]['containerId'], reviewed[service]['imageId']
-        ):
-            raise ValueError('Stopped runtime differs from review')
-        rows = json.loads(runtime_command(['inspect', identifier]))
-        if not isinstance(rows, list) or len(rows) != 1:
-            raise ValueError('Unique stopped runtime required')
-        row = rows[0]
-        state = row.get('State', {})
-        if row.get('Id') != identifier or row.get('Image') != image or (
-            state.get('Running') is not False
-            or state.get('OOMKilled') is not False
-            or state.get('ExitCode') not in ((0, 143) if service == 'web' else (0,))
-        ):
-            raise ValueError('Graceful captured runtime settlement required')
-        project = os.environ['SOTTO_STACK']
-        if service == 'web':
-            project += '-' + old_slot
-        running = runtime_command([
-            'ps', '-q', '--no-trunc', '--filter',
-            'label=com.docker.compose.project=' + project,
-            '--filter', 'label=com.docker.compose.service=' + service,
-        ])
-        if running.strip():
-            raise ValueError('A replacement previous service remains running')
-        proof[service] = {
-            'containerId': identifier, 'imageId': image,
-            'exitCode': state['ExitCode'],
-        }
-    return proof
+    return {s: stopped_service(continuity, old_slot, s, r)
+            for s, r in previous_runtimes(continuity).items()}
 
 
 def main() -> int:
@@ -963,10 +966,7 @@ def main() -> int:
         if arguments and arguments[0] == 'enabled-activation' and len(arguments) == 3:
             enabled_activation(Path(arguments[1]), arguments[2])
             return 0
-        if (
-            arguments and arguments[0] == 'prepare-activation'
-            and len(arguments) == 2
-        ):
+        if arguments and arguments[0] == 'prepare-activation' and len(arguments) == 2:
             prepare_activation(Path(arguments[1]), os.environ)
             return 0
         if arguments and arguments[0] == 'activate' and len(arguments) == 3:

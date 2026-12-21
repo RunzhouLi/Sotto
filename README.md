@@ -54,7 +54,7 @@ Install and start Docker with Compose v2, then run this in a terminal on Linux o
 curl -fsSL https://sotto.fm/install.sh | bash
 ```
 
-The installer pulls the pre-built images, asks how to connect your AI (an API key, your local **Claude Code or Codex CLI** with no key, or your Claude agent on a VPS over SSH), writes config to `~/.sotto`, and starts everything. Local CLI login refreshes travel through a networkless credential-sync sidecar that copies only the CLI auth JSON into the app containers.
+The installer pulls the pre-built images, asks whether to connect a remote SSH agent, writes config to `~/.sotto`, and starts everything. To use your local **Claude Code, Codex, or Antigravity (`agy`) CLI** with no API key from Docker, run `sotto-host agent-bridge` on the host so containers call the host CLIs over the Sidedoor CLI bridge without copying CLI OAuth files into containers.
 
 The installer checks image availability before changing configuration and pins a matching web and worker release. It asks for the first Admin profile and shared password locally before the web app opens. OpenAI can supply generation and speech with one key. Other agents need a separately configured speech provider for listening and speaking.
 
@@ -445,7 +445,6 @@ See [all contributors](https://github.com/affromero/Sotto/graphs/contributors) a
 | Project                                                         | Description                                               |
 | --------------------------------------------------------------- | --------------------------------------------------------- |
 | [**Flight Finder**](https://github.com/affromero/flight-finder) | Track flight prices over time, run it yourself, BYO LLM   |
-| [**PriceToken**](https://github.com/affromero/pricetoken)       | Real-time LLM pricing API, packages, and live dashboard   |
 | [**gitpane**](https://github.com/affromero/gitpane)             | Multi-repo Git workspace dashboard for the terminal       |
 | [**kin3o**](https://github.com/affromero/kin3o)                 | AI-powered Lottie animation generator CLI                 |
 | [**Splattie**](https://github.com/affromero/splattie)           | Interactive rigged 3D Gaussian assets from a single image |
