@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { extractContent, extractFromPdfBuffer } from '@/lib/extractors';
-import { extractHtmlContent } from '@/lib/extractors/html';
 import * as pinchtabModule from '@/lib/extractors/pinchtab';
+import { WELL_STRUCTURED_HTML } from './extractors/fixtures';
 
 // Mock the transcript client to avoid real network calls from YouTube extraction.
 vi.mock('youtube-transcript-ts', () => ({
@@ -47,105 +47,6 @@ vi.mock('@/lib/extractors/markit', () => ({
   extractViaMarkit: (...args: unknown[]) => mockExtractViaMarkit(...args),
 }));
 
-// Fixtures
-const WELL_STRUCTURED_HTML = `<!DOCTYPE html>
-<html>
-<head>
-  <title>Test Article Title</title>
-  <meta name="description" content="Test description">
-  <meta name="author" content="Jane Doe">
-  <meta property="og:title" content="OG Test Title">
-  <meta property="og:description" content="OG description">
-  <meta property="og:site_name" content="Test Site">
-  <meta property="article:published_time" content="2024-01-15T10:00:00Z">
-</head>
-<body>
-  <nav><a href="/">Home</a><a href="/about">About</a></nav>
-  <header><h1>Site Header</h1></header>
-  <article>
-    <h1>The Main Article Title</h1>
-    <p>This is the first paragraph of the article with <strong>bold text</strong> and <em>italic text</em>.</p>
-    <h2>Section Two</h2>
-    <p>More content here with a <a href="https://example.com">link to example</a>.</p>
-    <ul>
-      <li>List item one</li>
-      <li>List item two</li>
-      <li>List item three</li>
-    </ul>
-    <h3>Subsection</h3>
-    <p>Final paragraph with details about the topic.</p>
-  </article>
-  <aside><p>Related articles sidebar</p></aside>
-  <footer><p>Copyright 2024</p></footer>
-  <script>console.log("should be stripped")</script>
-  <style>.hidden { display: none; }</style>
-</body>
-</html>`;
-
-const HTML_WITH_TABLE = `<!DOCTYPE html>
-<html>
-<head><title>Data Article</title></head>
-<body>
-  <article>
-    <h1>Revenue Report</h1>
-    <p>Here is the quarterly revenue data for 2024.</p>
-    <table>
-      <caption>Q1-Q4 Revenue</caption>
-      <thead><tr><th>Quarter</th><th>Revenue</th><th>Growth</th></tr></thead>
-      <tbody>
-        <tr><td>Q1</td><td>$10M</td><td>5%</td></tr>
-        <tr><td>Q2</td><td>$12M</td><td>20%</td></tr>
-        <tr><td>Q3</td><td>$15M</td><td>25%</td></tr>
-        <tr><td>Q4</td><td>$18M</td><td>20%</td></tr>
-      </tbody>
-    </table>
-    <p>Revenue grew significantly throughout the year.</p>
-  </article>
-</body>
-</html>`;
-
-const HTML_WITH_FIGURES = `<!DOCTYPE html>
-<html>
-<head><title>Research Paper</title></head>
-<body>
-  <article>
-    <h1>Study Results</h1>
-    <figure>
-      <img src="https://example.com/images/chart1.png" alt="GDP Growth Chart" width="800" height="600">
-      <figcaption>Figure 1: GDP growth over time</figcaption>
-    </figure>
-    <p>The chart shows steady growth.</p>
-    <figure>
-      <img src="https://example.com/images/chart2.jpg" alt="Population Distribution" width="600" height="400">
-      <figcaption>Figure 2: Population by region</figcaption>
-    </figure>
-    <img src="https://example.com/icon-small.png" alt="icon" width="16" height="16">
-  </article>
-</body>
-</html>`;
-
-const MINIMAL_HTML = `<html><body><p>Just a paragraph.</p></body></html>`;
-
-const EMPTY_HTML = `<html><head><title>Empty</title></head><body></body></html>`;
-
-const HTML_WITH_ENTITIES = `<html><body><article>
-  <p>Entities: &amp; &lt;tag&gt; &quot;quotes&quot; &#39;apostrophe&#39;</p>
-</article></body></html>`;
-
-const UNICODE_HTML = `<html><body><article>
-  <h1>日本語テスト</h1>
-  <p>これはテストです。Ñoño español. Ünïcödé characters: €£¥</p>
-</article></body></html>`;
-
-const OG_ONLY_HTML = `<html>
-<head>
-  <meta property="og:title" content="OG Title Only">
-  <meta property="og:description" content="OG Description Only">
-  <meta property="og:site_name" content="OG Site">
-</head>
-<body><article><p>Some content for extraction.</p></article></body>
-</html>`;
-
 describe('extractors', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
 
@@ -167,180 +68,6 @@ describe('extractors', () => {
       })
     );
   }
-
-  describe('html extractor', () => {
-    it('extracts article content via Readability from well-structured HTML', async () => {
-      mockFetchResponse(WELL_STRUCTURED_HTML);
-      const result = await extractHtmlContent('https://example.com/article');
-
-      expect(result.text).toContain('first paragraph');
-      expect(result.text).toContain('bold text');
-      expect(result.sourceType).toBe('html');
-      expect(result.extractionMethod).toBe('readability');
-    });
-
-    it('strips nav, footer, header, aside, script, style elements', async () => {
-      mockFetchResponse(WELL_STRUCTURED_HTML);
-      const result = await extractHtmlContent('https://example.com/article');
-
-      expect(result.text).not.toContain('should be stripped');
-      expect(result.text).not.toContain('display: none');
-      // Readability strips nav/footer/aside content
-      expect(result.text).not.toContain('Related articles sidebar');
-    });
-
-    it('falls back to cheerio when Readability returns null', async () => {
-      mockFetchResponse(MINIMAL_HTML);
-      const result = await extractHtmlContent('https://example.com/minimal');
-
-      expect(result.text).toContain('Just a paragraph');
-      // Minimal HTML may fail Readability → cheerio fallback
-      expect(['readability', 'cheerio-fallback']).toContain(result.extractionMethod);
-    });
-
-    it('produces markdown with heading hierarchy preserved', async () => {
-      mockFetchResponse(WELL_STRUCTURED_HTML);
-      const result = await extractHtmlContent('https://example.com/article');
-
-      // If readability succeeds, the markdown should have some heading markers
-      if (result.extractionMethod === 'readability') {
-        expect(result.markdown).toContain('#');
-      }
-    });
-
-    it('produces markdown with links, bold, italic, lists preserved', async () => {
-      mockFetchResponse(WELL_STRUCTURED_HTML);
-      const result = await extractHtmlContent('https://example.com/article');
-
-      if (result.extractionMethod === 'readability') {
-        // Markdown should contain formatting markers
-        expect(result.markdown.length).toBeGreaterThan(0);
-      }
-    });
-
-    it('returns metadata (title, description, siteName, author, publishedDate)', async () => {
-      mockFetchResponse(WELL_STRUCTURED_HTML);
-      const result = await extractHtmlContent('https://example.com/article');
-
-      expect(result.title).toBeTruthy();
-      expect(result.siteName).toBe('Test Site');
-      expect(result.publishedDate).toBe('2024-01-15T10:00:00Z');
-    });
-
-    it('extracts Open Graph metadata when available', async () => {
-      mockFetchResponse(OG_ONLY_HTML);
-      const result = await extractHtmlContent('https://example.com/og');
-
-      expect(result.title).toContain('OG');
-      expect(result.siteName).toBe('OG Site');
-    });
-
-    it('handles empty/minimal HTML gracefully', async () => {
-      mockFetchResponse(EMPTY_HTML);
-      const result = await extractHtmlContent('https://example.com/empty');
-
-      expect(result.text).toBeDefined();
-      expect(result.wordCount).toBeGreaterThanOrEqual(0);
-      expect(result.sourceType).toBe('html');
-    });
-
-    it('handles fetch failures (404)', async () => {
-      fetchSpy.mockResolvedValue(
-        new Response('Not Found', { status: 404, statusText: 'Not Found' })
-      );
-
-      await expect(extractHtmlContent('https://example.com/missing')).rejects.toThrow('HTTP 404');
-    });
-
-    it('handles fetch failures (500)', async () => {
-      fetchSpy.mockResolvedValue(
-        new Response('Server Error', { status: 500, statusText: 'Internal Server Error' })
-      );
-
-      await expect(extractHtmlContent('https://example.com/error')).rejects.toThrow('HTTP 500');
-    });
-
-    it('handles fetch failures (network error)', async () => {
-      fetchSpy.mockRejectedValue(new Error('Network error'));
-
-      await expect(extractHtmlContent('https://example.com/offline')).rejects.toThrow(
-        'Network error'
-      );
-    });
-
-    it('handles fetch timeout', async () => {
-      fetchSpy.mockRejectedValue(new DOMException('The operation was aborted', 'AbortError'));
-
-      await expect(extractHtmlContent('https://example.com/slow')).rejects.toThrow();
-    });
-
-    it('truncates content at 50k characters', async () => {
-      const longContent = `<html><body><article><p>${'a'.repeat(60000)}</p></article></body></html>`;
-      mockFetchResponse(longContent);
-
-      const result = await extractHtmlContent('https://example.com/long');
-      expect(result.text.length).toBeLessThanOrEqual(50000);
-      expect(result.markdown.length).toBeLessThanOrEqual(50000);
-    });
-
-    it('computes accurate wordCount', async () => {
-      const html = '<html><body><article><p>One two three four five</p></article></body></html>';
-      mockFetchResponse(html);
-
-      const result = await extractHtmlContent('https://example.com/words');
-      expect(result.wordCount).toBeGreaterThanOrEqual(5);
-    });
-
-    it('handles HTML entities (&amp; &lt; etc.)', async () => {
-      mockFetchResponse(HTML_WITH_ENTITIES);
-      const result = await extractHtmlContent('https://example.com/entities');
-
-      expect(result.text).toContain('&');
-      expect(result.text).not.toContain('&amp;');
-    });
-
-    it('handles Unicode content', async () => {
-      mockFetchResponse(UNICODE_HTML);
-      const result = await extractHtmlContent('https://example.com/unicode');
-
-      expect(result.text).toContain('日本語');
-      expect(result.text).toContain('Ñoño');
-      expect(result.text).toContain('€');
-    });
-
-    it('extracts tables with headers, rows, and caption', async () => {
-      mockFetchResponse(HTML_WITH_TABLE);
-      const result = await extractHtmlContent('https://example.com/data');
-
-      expect(result.tables).toBeDefined();
-      expect(result.tables!.length).toBe(1);
-      expect(result.tables![0].caption).toBe('Q1-Q4 Revenue');
-      expect(result.tables![0].headers).toEqual(['Quarter', 'Revenue', 'Growth']);
-      expect(result.tables![0].rows).toHaveLength(4);
-      expect(result.tables![0].rows[0]).toEqual(['Q1', '$10M', '5%']);
-    });
-
-    it('extracts figures with caption, alt text, and absolute URLs', async () => {
-      mockFetchResponse(HTML_WITH_FIGURES);
-      const result = await extractHtmlContent('https://example.com/paper');
-
-      expect(result.figures).toBeDefined();
-      expect(result.figures!.length).toBe(2); // small icon should be filtered out
-      expect(result.figures![0].url).toBe('https://example.com/images/chart1.png');
-      expect(result.figures![0].caption).toBe('Figure 1: GDP growth over time');
-      expect(result.figures![0].altText).toBe('GDP Growth Chart');
-      expect(result.figures![0].mimeType).toBe('image/png');
-      expect(result.figures![1].mimeType).toBe('image/jpeg');
-    });
-
-    it('does not include tables or figures fields when none found', async () => {
-      mockFetchResponse(MINIMAL_HTML);
-      const result = await extractHtmlContent('https://example.com/minimal');
-
-      expect(result.tables).toBeUndefined();
-      expect(result.figures).toBeUndefined();
-    });
-  });
 
   describe('pdf extractor', () => {
     it('extracts text from PDF buffer and returns ExtractedContent', async () => {
@@ -478,31 +205,34 @@ describe('extractors', () => {
       expect(result.extractionMethod).toBe('pdf-parse');
     });
 
-    it('detects PDF by URL extension when Content-Type is application/octet-stream', async () => {
-      mockExtractViaMarkit.mockResolvedValue({
-        text: 'Octet-stream PDF text.',
-        markdown: 'Octet-stream PDF text.',
-        title: null,
-        description: null,
-        siteName: null,
-        author: null,
-        publishedDate: null,
-        wordCount: 3,
-        sourceType: 'pdf',
-        extractionMethod: 'markit',
-      });
+    it.each(['application/octet-stream', 'binary/octet-stream'])(
+      'detects PDF by URL extension when Content-Type is %s',
+      async (contentType) => {
+        mockExtractViaMarkit.mockResolvedValue({
+          text: 'Octet-stream PDF text.',
+          markdown: 'Octet-stream PDF text.',
+          title: null,
+          description: null,
+          siteName: null,
+          author: null,
+          publishedDate: null,
+          wordCount: 3,
+          sourceType: 'pdf',
+          extractionMethod: 'markit',
+        });
 
-      fetchSpy.mockResolvedValue(
-        new Response(Buffer.from('fake-pdf'), {
-          status: 200,
-          headers: { 'Content-Type': 'application/octet-stream' },
-        })
-      );
+        fetchSpy.mockResolvedValue(
+          new Response(Buffer.from('fake-pdf'), {
+            status: 200,
+            headers: { 'Content-Type': contentType },
+          })
+        );
 
-      const result = await extractContent('https://example.com/download/report.pdf');
+        const result = await extractContent('https://example.com/download/report.pdf');
 
-      expect(result.sourceType).toBe('pdf');
-    });
+        expect(result.sourceType).toBe('pdf');
+      }
+    );
 
     it('falls back to HTML when Content-Type is missing', async () => {
       fetchSpy.mockResolvedValue(
@@ -516,6 +246,122 @@ describe('extractors', () => {
 
       expect(result.sourceType).toBe('html');
       expect(result.text).toContain('first paragraph');
+    });
+
+    describe('Markdown and plain text files', () => {
+      const README = '<p align="center"><img src="a.svg"></p>\n\n# Tool\n\nReturns `List<String>`.';
+
+      function mockFile(body: BodyInit, contentType?: string) {
+        const response = new Response(body);
+        response.headers.delete('Content-Type');
+        if (contentType) response.headers.set('Content-Type', contentType);
+        fetchSpy.mockResolvedValue(response);
+      }
+
+      it.each([
+        'text/plain; charset=utf-8',
+        'text/markdown',
+        'Text/Markdown; charset=UTF-8',
+        'text/x-markdown; charset=utf-8',
+        'text/x-rst',
+      ])('keeps every word of a file served as %s', async (contentType) => {
+        mockFile(README, contentType);
+
+        const result = await extractContent('https://raw.example.com/owner/tool/main/README');
+
+        expect(result.sourceType).toBe('text');
+        expect(result.markdown).toBe(README);
+        expect(result.title).toBe('Tool');
+      });
+
+      it.each([undefined, 'application/octet-stream', 'binary/octet-stream'])(
+        'goes by the address when the type is %s',
+        async (contentType) => {
+          mockFile(README, contentType);
+
+          const result = await extractContent('https://example.com/files/README.md?download=1');
+
+          expect(result.markdown).toBe(README);
+        }
+      );
+
+      it.each(['.markdown', '.mdx', '.txt', '.text', '.TXT'])(
+        'knows the ending %s of a text file',
+        async (ending) => {
+          mockFile(README, 'application/octet-stream');
+
+          const result = await extractContent(`https://example.com/files/notes${ending}`);
+
+          expect(result.markdown).toBe(README);
+        }
+      );
+
+      it('reads an unlabelled body that opens with words as text', async () => {
+        mockFile('Mail bugs to <bug-tool@example.com>.');
+
+        const result = await extractContent('https://example.com/README');
+
+        expect(result.text).toBe('Mail bugs to <bug-tool@example.com>.');
+      });
+
+      it('decodes an old text file that is not UTF-8', async () => {
+        mockFile(Buffer.from('Les Misérables', 'latin1'), 'text/plain');
+
+        const result = await extractContent('https://example.com/17489-8.txt');
+
+        expect(result.text).toBe('Les Misérables');
+      });
+
+      it.each(['text/plain', 'text/markdown', undefined])(
+        'reads a web page served as %s like any other page',
+        async (contentType) => {
+          mockFetchResponse(WELL_STRUCTURED_HTML);
+          const page = await extractContent('https://example.com/article');
+          mockFile(WELL_STRUCTURED_HTML, contentType);
+
+          expect(await extractContent('https://example.com/article')).toEqual(page);
+        }
+      );
+
+      it.each([
+        ['a page at a .md address', 'https://example.com/blob/main/README.md', 'text/html'],
+        ['part of a page in an .html file', 'https://example.com/part.html', 'text/plain'],
+        ['part of a page in an .htm file', 'https://example.com/part.htm', 'text/plain'],
+        ['part of a page in an .xhtml file', 'https://example.com/part.xhtml', 'text/plain'],
+        ['an unlabelled part of a page', 'https://example.com/part', undefined],
+        ['a page with a broken type', 'https://example.com/part', 'text/html charset=utf-8'],
+        [
+          'a page with two types',
+          'https://example.com/part',
+          'text/html, text/html; charset=utf-8',
+        ],
+        ['a page served as text/xml', 'https://example.com/part', 'text/xml'],
+      ])('reads %s as HTML', async (_name, url, contentType) => {
+        mockFile('<div><p>Only the <b>words</b> count.</p></div>', contentType);
+
+        const result = await extractContent(url);
+
+        expect(result.sourceType).toBe('html');
+        expect(result.text).toBe('Only the words count.');
+      });
+
+      it('reads an unlabelled .html file as a page when it opens with words', async () => {
+        mockFile('Only the <b>words</b> count.');
+
+        const result = await extractContent('https://example.com/part.html');
+
+        expect(result.text).toBe('Only the words count.');
+      });
+
+      it('does not open a browser for a short file', async () => {
+        vi.spyOn(pinchtabModule, 'isPinchtabAvailable').mockReturnValue(true);
+        vi.spyOn(pinchtabModule, 'extractViaPinchtab').mockResolvedValue('rendered '.repeat(80));
+        mockFile('Short note.', 'text/plain');
+
+        const result = await extractContent('https://example.com/note.txt');
+
+        expect(result.text).toBe('Short note.');
+      });
     });
 
     it('routes DOCX URLs (by Content-Type) to Markit extractor', async () => {

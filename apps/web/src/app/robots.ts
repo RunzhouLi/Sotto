@@ -1,6 +1,9 @@
 import type { MetadataRoute } from 'next';
 import { getAppBaseUrl } from '@/lib/urls';
 
+// The published image is built for localhost. Only a running instance knows its address.
+export const dynamic = 'force-dynamic';
+
 const AI_CRAWLERS = [
   'GPTBot',
   'ChatGPT-User',
@@ -48,7 +51,6 @@ const DISALLOWED_PATHS = [
   '/settings',
   '/welcome',
   '/team',
-  '/_next/',
 ];
 
 export default function robots(): MetadataRoute.Robots {
